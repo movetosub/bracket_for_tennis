@@ -62,9 +62,6 @@ td.n{text-align:left}
 <button onclick="gen()">대진표 만들기</button>
 </div>
 <div id="out"></div>
-<div class="card"><b>기록 백업</b><div class="rest">기록은 이 기기의 브라우저에 저장돼요. 보관하거나 다른 기기로 옮기려면 내보내기로 복사해 두세요.</div>
-<textarea id="bk" style="height:70px"></textarea>
-<button class="s" onclick="bkOut()">내보내기</button><button class="s" onclick="bkIn()">불러오기</button></div>
 </main>
 <script>
 var $=function(i){return document.getElementById(i)};
@@ -233,32 +230,33 @@ function render(){
   $('out').innerHTML=h+'</div>';stand();
 }
 function stand(){
-  var nm=ST.A.concat(ST.B),P=nm.map(function(){return{w:0,l:0,d:0,f:0,a:0}}),tw=[0,0,0],tp=[0,0],done=0,gi=0;
+  var nm=ST.A.concat(ST.B),nA=ST.A.length,ind=ST.mode==='i',P=nm.map(function(){return{w:0,l:0,d:0,f:0,a:0,s:0}}),tw=[0,0,0],tp=[0,0],done=0,gi=0;
   ST.R.forEach(function(r){r.g.forEach(function(gm){
+    gm[0].concat(gm[1]).forEach(function(p){P[p].s++});
     var sc=ST.sc[gi++];if(!sc||sc[0]===''||sc[1]==='')return;
     var x=+sc[0],y=+sc[1];done++;tp[0]+=x;tp[1]+=y;
     if(x>y)tw[0]++;else if(y>x)tw[1]++;else tw[2]++;
     gm[0].forEach(function(p){var q=P[p];q.f+=x;q.a+=y;if(x>y)q.w++;else if(x<y)q.l++;else q.d++});
     gm[1].forEach(function(p){var q=P[p];q.f+=y;q.a+=x;if(y>x)q.w++;else if(y<x)q.l++;else q.d++});
   })});
-  var el=$('st');
-  if(!done){el.innerHTML='<div class="card"><b>결과</b><div class="rest">아직 입력된 점수가 없어요.</div></div>';return}
-  var lead=tw[0]===tw[1]?(tp[0]===tp[1]?'동점':(tp[0]>tp[1]?'A조 앞섬(득점)':'B조 앞섬(득점)')):(tw[0]>tw[1]?'A조 앞섬':'B조 앞섬');
-  var o=nm.map(function(_,i){return i}).sort(function(a,b){var p=P[a],q=P[b];return q.w-p.w||(q.f-q.a)-(p.f-p.a)||q.f-p.f});
-  var nA=ST.A.length,ind=ST.mode==='i',txt=MT.c+' '+MT.t+'\n[단체전] A조 '+tw[0]+'승 '+tp[0]+'점 vs B조 '+tw[1]+'승 '+tp[1]+'점 ('+lead+')\n\n[개인 순위]\n';
-  var h=ST.mode==='i'?'':'<div class="card"><b>단체전</b><div class="big"><b class="tA">A조</b> '+tw[0]+'승 '+tp[0]+'점 &nbsp;vs&nbsp; <b class="tB">B조</b> '+tw[1]+'승 '+tp[1]+'점'+(tw[2]?' · 무 '+tw[2]:'')+'</div><div class="rest">'+lead+' · 입력된 '+done+'게임 기준</div></div>';
-  h+='<div class="card ov"><b>개인전 순위</b><table><tr><th>순위</th><th>이름</th>'+(ind?'':'<th>조</th>')+'<th>경기</th><th>승</th><th>패</th><th>무</th><th>득실</th></tr>';
+  var el=$('st'),h='',txt=MT.c+' '+MT.t+'\n';
+  if(done&&!ind){
+    var lead=tw[0]===tw[1]?(tp[0]===tp[1]?'동점':(tp[0]>tp[1]?'A조 앞섬(득점)':'B조 앞섬(득점)')):(tw[0]>tw[1]?'A조 앞섬':'B조 앞섬');
+    txt+='[단체전] A조 '+tw[0]+'승 '+tp[0]+'점 vs B조 '+tw[1]+'승 '+tp[1]+'점 ('+lead+')\n\n';
+    h+='<div class="card"><b>단체전</b><div class="big"><b class="tA">A조</b> '+tw[0]+'승 '+tp[0]+'점 &nbsp;vs&nbsp; <b class="tB">B조</b> '+tw[1]+'승 '+tp[1]+'점'+(tw[2]?' · 무 '+tw[2]:'')+'</div><div class="rest">'+lead+' · 입력된 '+done+'게임 기준</div></div>';
+  }
+  var o=nm.map(function(_,i){return i}).sort(function(a,b){var p=P[a],q=P[b];return q.w-p.w||(q.f-q.a)-(p.f-p.a)||q.f-p.f||a-b});
+  txt+=done?'[개인 순위]\n':'[개인 현황]\n';
+  h+='<div class="card ov"><b>개인 현황</b><table><tr><th>순위</th><th>이름</th>'+(ind?'':'<th>조</th>')+'<th>경기</th><th>승</th><th>패</th><th>무</th><th>득실</th></tr>';
   o.forEach(function(i,r){
     var p=P[i],t=i<nA?'A':'B',d=p.f-p.a;
-    h+='<tr><td>'+(r+1)+'</td><td class="n">'+esc(nm[i])+'</td>'+(ind?'':'<td class="t'+t+'">'+t+'</td>')+'<td>'+(p.w+p.l+p.d)+'</td><td>'+p.w+'</td><td>'+p.l+'</td><td>'+p.d+'</td><td>'+(d>0?'+':'')+d+'</td></tr>';
-    txt+=(r+1)+'위 '+nm[i]+(ind?'':'('+t+')')+' '+p.w+'승 '+p.l+'패'+(p.d?' '+p.d+'무':'')+' 득실 '+(d>0?'+':'')+d+'\n';
+    h+='<tr><td>'+(done?r+1:'-')+'</td><td class="n">'+esc(nm[i])+'</td>'+(ind?'':'<td class="t'+t+'">'+t+'</td>')+'<td>'+(p.w+p.l+p.d)+'/'+p.s+'</td><td>'+p.w+'</td><td>'+p.l+'</td><td>'+p.d+'</td><td>'+(d>0?'+':'')+d+'</td></tr>';
+    txt+=(done?(r+1)+'위 ':'')+nm[i]+(ind?'':'('+t+')')+' '+(p.w+p.l+p.d)+'/'+p.s+'경기 '+p.w+'승 '+p.l+'패'+(p.d?' '+p.d+'무':'')+' 득실 '+(d>0?'+':'')+d+'\n';
   });
-  h+='</table><div class="rest">순위: 승수 → 득실차 → 득점 순</div></div>';
+  h+='</table><div class="rest">경기는 완료/배정 게임 수예요. '+(done?'순위: 승수 → 득실차 → 득점 순':'점수가 입력되면 순위가 표시돼요.')+'</div></div>';
   h+='<div class="card"><label>복사용 결과 (단톡방에 붙여넣기)</label><textarea id="cp" readonly style="height:110px"></textarea><button class="s" onclick="cpy()">복사</button></div>';
-  if(ind)txt=MT.c+' '+MT.t+'\n'+txt.slice(txt.indexOf('[개인 순위]'));el.innerHTML=h;$('cp').value=txt;
+  el.innerHTML=h;$('cp').value=txt;
 }
-function bkOut(){$('bk').value=JSON.stringify({meta:MT,st:ST});$('bk').select();try{document.execCommand('copy')}catch(e){}}
-function bkIn(){try{var d=JSON.parse($('bk').value);if(d.meta){MT=d.meta;$('cn').value=MT.c;$('tn').value=MT.t;setMeta()}if(d.st&&d.st.R){ST=d.st;save();$('ta').value=ST.A.join('\n');$('tb').value=ST.B.join('\n');render()}}catch(e){$('bk').value='형식이 올바르지 않아요.'}}
 function cpy(){var e=$('cp');e.select();try{document.execCommand('copy')}catch(x){}}
 render();
 function gcfg(){var c={t:$('gt').value.trim(),o:$('go').value.trim(),r:$('gr').value.trim()};try{localStorage.setItem('kdk-gh',JSON.stringify(c))}catch(e){}return c}
