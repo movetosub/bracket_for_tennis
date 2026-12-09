@@ -47,6 +47,7 @@ td.n{text-align:left}
 <div class="card">
 <label>진행 방식</label>
 <select id="md" style="width:100%;padding:8px;border:1px solid var(--ln);border-radius:8px;background:var(--bg);color:var(--tx);font-size:1rem"><option value="t">단체전 (조 편성)</option><option value="i">개인전 (조 편성 안 함)</option></select>
+<div class="rest" style="margin-top:6px">늦게 오는 사람은 이름 뒤에 도착 시간을 적어요. 예: 홍길동 16:30</div>
 <div class="row">
 <div><label id="la">A조 (한 줄에 한 명)</label><textarea id="ta"></textarea></div>
 <div id="db"><label>B조 (한 줄에 한 명)</label><textarea id="tb"></textarea></div>
@@ -81,7 +82,7 @@ function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp
 function hm(t){return ('0'+Math.floor(t/60)).slice(-2)+':'+('0'+t%60).slice(-2)}
 function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t}return a}
 function k(a,b){return a<b?a+'-'+b:b+'-'+a}
-if(ST){$('ta').value=ST.A.join('\n');$('tb').value=ST.B.join('\n')}
+if(ST){fillT()}
 else{$('ta').value=[1,2,3,4,5,6,7,8].map(function(i){return '회원'+i}).join('\n');$('tb').value=[9,10,11,12,13,14,15].map(function(i){return '회원'+i}).join('\n')}
 function setMode(){var t=$('md').value==='t';$('db').style.display=t?'':'none';$('rb').style.display=t?'':'none';$('la').textContent=t?'A조 (한 줄에 한 명)':'참가자 (한 줄에 한 명)'}
 $('md').onchange=function(){if($('md').value==='i'){$('ta').value=lines($('ta').value).concat(lines($('tb').value)).join('\n');$('tb').value=''}else{rsplit()}setMode()};
@@ -149,11 +150,12 @@ function buildI(n,T){
   return best;
 }
 function fr(ids,used){return ids.filter(function(p){return !used[p]})}
-function planR(md,nA,nB,slots,T){
+function planR(md,nA,nB,slots,T,arr){
   var n=nA+nB,cnt=Array(n).fill(0),pt={},op={},out=[],left=T,cost=0,idA=[],idB=[],all=[],i;
   for(i=0;i<nA;i++)idA.push(i);for(i=0;i<nB;i++)idB.push(nA+i);for(i=0;i<n;i++)all.push(i);
   slots.forEach(function(s){
     var used={},gs=[];
+    for(var q=0;q<n;q++)if(arr[q]>s.t)used[q]=1;
     for(var c=0;c<s.c&&left>0;c++){
       var cands=[];
       if(md==='t'){
@@ -185,10 +187,12 @@ function planR(md,nA,nB,slots,T){
     }
     out.push(gs);
   });
-  return {games:out,cost:cost};
+  return {games:out,cost:cost,n:T-left};
 }
+function parseP(v){var nm=[],ar=[];lines(v).forEach(function(l){var m=l.match(/^(.+?)(?:\s+|\s*@\s*)(\d{1,2}):(\d{2})$/);if(m){nm.push(m[1].trim());ar.push(+m[2]*60+ +m[3])}else{nm.push(l);ar.push(0)}});return{n:nm,a:ar}}
+function fillT(){var arr=ST.arr||[],nA=ST.A.length;function ln(n,i){return n+(arr[i]?' '+hm(arr[i]):'')}$('ta').value=ST.A.map(function(n,i){return ln(n,i)}).join('\n');$('tb').value=(ST.B||[]).map(function(n,i){return ln(n,nA+i)}).join('\n')}
 function gen(){
-  var md=$('md').value,A=lines($('ta').value),B=md==='t'?lines($('tb').value):[],nA=A.length,nB=B.length,N=nA+nB;
+  var md=$('md').value,PA=parseP($('ta').value),PB=md==='t'?parseP($('tb').value):{n:[],a:[]},A=PA.n,B=PB.n,arr=PA.a.concat(PB.a),nA=A.length,nB=B.length,N=nA+nB;
   if(md==='t'&&(nA<2||nB<2)){$('out').innerHTML='<div class="card">각 조에 최소 2명이 필요해요.</div>';return}
   if(md==='i'&&N<4){$('out').innerHTML='<div class="card">참가자는 최소 4명이 필요해요.</div>';return}
   var G=+$('gp').value||4,mn=+$('mn').value||30,slots=[],lim=md==='t'?Math.floor(Math.min(nA,nB)/2):Math.floor(N/4);
@@ -200,11 +204,11 @@ function gen(){
   var cap=slots.reduce(function(a,s){return a+s.c},0),note='';
   if(Math.floor(G*N/4)>cap){G=Math.floor(cap*4/N);note='코트 시간에 다 들어가지 않아 1인당 '+G+'게임으로 줄였어요.'}
   if(G<1){$('out').innerHTML='<div class="card">코트 시간이 부족해요. 시간대나 게임당 시간을 조정해 주세요.</div>';return}
-  var T=Math.floor(G*N/4),best=null,bc=1e9,ok=false;
-  for(var at=0;at<150;at++){var pl=planR(md,nA,nB,slots,T);if(pl.cost<bc){bc=pl.cost;best=pl.games}}
+  var T=Math.floor(G*N/4),best=null,bc=1e9,bn=-1,ok=false;
+  for(var at=0;at<150;at++){var pl=planR(md,nA,nB,slots,T,arr);if(pl.n>bn||(pl.n===bn&&pl.cost<bc)){bn=pl.n;bc=pl.cost;best=pl.games}}
   var tot=0;slots.forEach(function(s,si){s.g=best[si]||[];tot+=s.g.length});ok=tot===T;
-  if(!ok)note+=' 일부 게임이 시간표에 배정되지 않았어요. 다시 눌러 보세요.';
-  ST={mode:md,A:A,B:B,mn:mn,note:note,R:slots.filter(function(s){return s.g.length}).map(function(s){return{t:s.t,g:s.g}}),sc:{}};
+  if(!ok)note+=' 도착 시간 때문에 '+T+'게임 중 '+tot+'게임만 배정했어요.';
+  ST={mode:md,A:A,B:B,arr:arr,mn:mn,note:note,R:slots.filter(function(s){return s.g.length}).map(function(s){return{t:s.t,g:s.g}}),sc:{}};
   save();render();
 }
 function side(t,ids,g,s,v){
@@ -224,8 +228,8 @@ function render(){
       h+='<div class="g"><div class="ct">코트 '+(ci+1)+'</div>'+side('A',gm[0],gi,0,sc[0])+side('B',gm[1],gi,1,sc[1])+'</div>';
       gi++;
     });
-    var rs=nm.filter(function(_,i){return !used[i]});
-    if(rs.length)h+='<div class="rest">휴식: '+rs.map(esc).join(', ')+'</div>';
+    var rs=nm.map(function(_,i){return i}).filter(function(i){return !used[i]}).map(function(i){return esc(nm[i])+((ST.arr&&ST.arr[i]>r.t)?'(미도착)':'')});
+    if(rs.length)h+='<div class="rest">휴식: '+rs.join(', ')+'</div>';
   });
   $('out').innerHTML=h+'</div>';stand();
 }
@@ -288,7 +292,7 @@ function ghLoad(){
   gapi(c,'GET').then(function(r){return r.ok?r.json():Promise.reject(r.status)}).then(function(j){
     var d=JSON.parse(ub64(j.content));
     if(d.meta&&d.meta.c){MT=d.meta;$('cn').value=MT.c;$('tn').value=MT.t;showT()}
-    if(d.st&&d.st.R){ST=d.st;save();$('ta').value=(ST.A||[]).join('\n');$('tb').value=(ST.B||[]).join('\n');if(ST.mode)$('md').value=ST.mode;setMode();render()}
+    if(d.st&&d.st.R){ST=d.st;save();fillT();if(ST.mode)$('md').value=ST.mode;setMode();render()}
     gmsg('불러왔어요.');
   }).catch(function(e){gmsg('불러오지 못했어요 ('+e+'). 토큰, 계정명, 저장소 이름, 권한을 확인해 주세요.')});
 }

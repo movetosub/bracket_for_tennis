@@ -66,8 +66,8 @@ function draw(MT,ST){
       }
       sch+='<div class="g"><div class="ct">코트 '+(ci+1)+'</div>'+side(gm[0],'A',has?sc[0]:'-',has&&x>y)+side(gm[1],'B',has?sc[1]:'-',has&&y>x)+'</div>';
     });
-    var rs=nm.filter(function(_,i){return !used[i]});
-    if(rs.length)sch+='<div class="rest">휴식: '+rs.map(esc).join(', ')+'</div>';
+    var rs=nm.map(function(_,i){return i}).filter(function(i){return !used[i]}).map(function(i){return esc(nm[i])+((ST.arr&&ST.arr[i]>r.t)?'(미도착)':'')});
+    if(rs.length)sch+='<div class="rest">휴식: '+rs.join(', ')+'</div>';
   });
   sch+='</div>';
   var h='';
