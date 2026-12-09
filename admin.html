@@ -60,7 +60,7 @@ td.n{text-align:left}
 <div><label>1인당 목표 게임 수</label><input id="gp" type="number" min="1" max="10" value="4"></div>
 <div><label>게임당 시간(분)</label><input id="mn" type="number" min="10" max="120" value="30"></div>
 </div>
-<label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input id="s3" type="checkbox" style="width:auto">가능하면 3라운드 연속 게임 피하기 (코트는 계속 채워요)</label>
+<label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input id="s3" type="checkbox" style="width:auto" checked>3라운드 연속 게임 금지 (인원이 적으면 코트가 비어요)</label>
 <button onclick="gen()">대진표 만들기</button>
 </div>
 <div id="out"></div>
@@ -210,7 +210,7 @@ function gen(){
   if(G<1){$('out').innerHTML='<div class="card">코트 시간이 부족해요. 시간대나 게임당 시간을 조정해 주세요.</div>';return}
   var T=Math.floor(G*N/4),best=null,bc=1e9,bn=-1,bv=1e9,bg=1e9,ok=false;
   var av=$('s3').checked;
-  for(var at=0;at<200;at++){var pl=planR(md,nA,nB,slots,T,arr,av&&at<100,av),vv=av?pl.viol:0;if(pl.n>bn||(pl.n===bn&&(pl.gap<bg||(pl.gap===bg&&(vv<bv||(vv===bv&&pl.cost<bc)))))){bn=pl.n;bg=pl.gap;bv=vv;bc=pl.cost;best=pl.games}}
+  for(var at=0;at<200;at++){var pl=planR(md,nA,nB,slots,T,arr,av,av),vv=av?pl.viol:0;if(pl.n>bn||(pl.n===bn&&(pl.gap<bg||(pl.gap===bg&&(vv<bv||(vv===bv&&pl.cost<bc)))))){bn=pl.n;bg=pl.gap;bv=vv;bc=pl.cost;best=pl.games}}
   var tot=0;slots.forEach(function(s,si){s.g=best[si]||[];tot+=s.g.length});ok=tot===T;
   if(bv>0)note+=' 코트를 빈틈없이 채우는 걸 우선해서, 일부 선수는 3라운드 연속으로 치게 돼요.';
   if(!ok)note+=' 도착 시간 때문에 '+T+'게임 중 '+tot+'게임만 배정했어요.';
@@ -250,10 +250,10 @@ function stand(){
     gm[1].forEach(function(p){var q=P[p];q.f+=y;q.a+=x;if(y>x)q.w++;else if(y<x)q.l++;else q.d++});
   })});
   var el=$('st'),h='',txt=MT.c+' '+MT.t+'\n';
-  if(done&&!ind){
-    var lead=tw[0]===tw[1]?(tp[0]===tp[1]?'동점':(tp[0]>tp[1]?'A조 앞섬(득점)':'B조 앞섬(득점)')):(tw[0]>tw[1]?'A조 앞섬':'B조 앞섬');
+  if(!ind){
+    var lead=!done?'아직 입력된 점수가 없어요':tw[0]===tw[1]?(tp[0]===tp[1]?'동점':(tp[0]>tp[1]?'A조 앞섬(득점)':'B조 앞섬(득점)')):(tw[0]>tw[1]?'A조 앞섬':'B조 앞섬');
     txt+='[단체전] A조 '+tw[0]+'승 '+tp[0]+'점 vs B조 '+tw[1]+'승 '+tp[1]+'점 ('+lead+')\n\n';
-    h+='<div class="card"><b>단체전</b><div class="big"><b class="tA">A조</b> '+tw[0]+'승 '+tp[0]+'점 &nbsp;vs&nbsp; <b class="tB">B조</b> '+tw[1]+'승 '+tp[1]+'점'+(tw[2]?' · 무 '+tw[2]:'')+'</div><div class="rest">'+lead+' · 입력된 '+done+'게임 기준</div></div>';
+    h+='<div class="card"><b>팀 점수 (단체전)</b><div class="big"><b class="tA">A조</b> '+tw[0]+'승 '+tp[0]+'점 &nbsp;vs&nbsp; <b class="tB">B조</b> '+tw[1]+'승 '+tp[1]+'점'+(tw[2]?' · 무 '+tw[2]:'')+'</div><div class="rest">'+lead+(done?' · 입력된 '+done+'게임 기준':'')+'</div></div>';
   }
   var o=nm.map(function(_,i){return i}).sort(function(a,b){var p=P[a],q=P[b];return q.w-p.w||(q.f-q.a)-(p.f-p.a)||q.f-p.f||a-b});
   txt+=done?'[개인 순위]\n':'[개인 현황]\n';

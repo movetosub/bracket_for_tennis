@@ -71,9 +71,9 @@ function draw(MT,ST){
   });
   sch+='</div>';
   var h='';
-  if(done&&!ind){
-    var lead=tw[0]===tw[1]?(tp[0]===tp[1]?'동점':(tp[0]>tp[1]?'A조 앞섬(득점)':'B조 앞섬(득점)')):(tw[0]>tw[1]?'A조 앞섬':'B조 앞섬');
-    h+='<div class="card"><b>단체전</b><div class="big"><b class="tA">A조</b> '+tw[0]+'승 '+tp[0]+'점 &nbsp;vs&nbsp; <b class="tB">B조</b> '+tw[1]+'승 '+tp[1]+'점'+(tw[2]?' · 무 '+tw[2]:'')+'</div><div class="rest">'+lead+'</div></div>';
+  if(!ind){
+    var lead=!done?'아직 입력된 점수가 없어요':tw[0]===tw[1]?(tp[0]===tp[1]?'동점':(tp[0]>tp[1]?'A조 앞섬(득점)':'B조 앞섬(득점)')):(tw[0]>tw[1]?'A조 앞섬':'B조 앞섬');
+    h+='<div class="card"><b>팀 점수 (단체전)</b><div class="big"><b class="tA">A조</b> '+tw[0]+'승 '+tp[0]+'점 &nbsp;vs&nbsp; <b class="tB">B조</b> '+tw[1]+'승 '+tp[1]+'점'+(tw[2]?' · 무 '+tw[2]:'')+'</div><div class="rest">'+lead+'</div></div>';
   }
   var o=nm.map(function(_,i){return i}).sort(function(a,b){var p=P[a],q=P[b];return q.w-p.w||(q.f-q.a)-(p.f-p.a)||q.f-p.f||a-b});
   h+='<div class="card ov"><b>개인 현황</b><table><tr><th>순위</th><th>이름</th>'+(ind?'':'<th>조</th>')+'<th>경기</th><th>승</th><th>패</th><th>무</th><th>득실</th></tr>';
