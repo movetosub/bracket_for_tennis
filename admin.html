@@ -60,6 +60,7 @@ td.n{text-align:left}
 <div><label>1인당 목표 게임 수</label><input id="gp" type="number" min="1" max="10" value="4"></div>
 <div><label>게임당 시간(분)</label><input id="mn" type="number" min="10" max="120" value="30"></div>
 </div>
+<label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input id="s3" type="checkbox" style="width:auto">가능하면 3라운드 연속 게임 피하기 (코트는 계속 채워요)</label>
 <button onclick="gen()">대진표 만들기</button>
 </div>
 <div id="out"></div>
@@ -150,8 +151,8 @@ function buildI(n,T){
   return best;
 }
 function fr(ids,used){return ids.filter(function(p){return !used[p]})}
-function planR(md,nA,nB,slots,T,arr,strict){
-  var n=nA+nB,cnt=Array(n).fill(0),pt={},op={},out=[],left=T,cost=0,st=Array(nA+nB).fill(0),viol=0,idA=[],idB=[],all=[],i;
+function planR(md,nA,nB,slots,T,arr,strict,av){
+  var n=nA+nB,cnt=Array(n).fill(0),pt={},op={},out=[],left=T,cost=0,st=Array(nA+nB).fill(0),viol=0,gap=0,idA=[],idB=[],all=[],i;
   for(i=0;i<nA;i++)idA.push(i);for(i=0;i<nB;i++)idB.push(nA+i);for(i=0;i<n;i++)all.push(i);
   slots.forEach(function(s){
     var used={},gs=[],pl={};
@@ -176,7 +177,7 @@ function planR(md,nA,nB,slots,T,arr,strict){
       cands.forEach(function(cd){
         var a=cd[0],b=cd[1],v=(pt[k(a[0],a[1])]||0)*10+(pt[k(b[0],b[1])]||0)*10+Math.random();
         a.forEach(function(x){b.forEach(function(y){v+=op[k(x,y)]||0})});
-        a.concat(b).forEach(function(p){if(st[p]>=2)v+=20});
+        a.concat(b).forEach(function(p){if(av&&st[p]>=2)v+=20});
         if(v<bk){bk=v;bs=cd}
       });
       if(!bs)break;
@@ -186,10 +187,11 @@ function planR(md,nA,nB,slots,T,arr,strict){
       a.concat(b).forEach(function(p){cnt[p]++;used[p]=1;pl[p]=1;if(st[p]>=2)viol++});
       gs.push(bs);left--;
     }
+    if(left>0&&gs.length<s.c)gap+=s.c-gs.length;
     for(var q2=0;q2<n;q2++)st[q2]=pl[q2]?st[q2]+1:0;
     out.push(gs);
   });
-  return {games:out,cost:cost,n:T-left,viol:viol};
+  return {games:out,cost:cost,n:T-left,viol:viol,gap:gap};
 }
 function parseP(v){var nm=[],ar=[];lines(v).forEach(function(l){var m=l.match(/^(.+?)(?:\s+|\s*@\s*)(\d{1,2}):(\d{2})$/);if(m){nm.push(m[1].trim());ar.push(+m[2]*60+ +m[3])}else{nm.push(l);ar.push(0)}});return{n:nm,a:ar}}
 function fillT(){var arr=ST.arr||[],nA=ST.A.length;function ln(n,i){return n+(arr[i]?' '+hm(arr[i]):'')}$('ta').value=ST.A.map(function(n,i){return ln(n,i)}).join('\n');$('tb').value=(ST.B||[]).map(function(n,i){return ln(n,nA+i)}).join('\n')}
@@ -206,10 +208,11 @@ function gen(){
   var cap=slots.reduce(function(a,s){return a+s.c},0),note='';
   if(Math.floor(G*N/4)>cap){G=Math.floor(cap*4/N);note='코트 시간에 다 들어가지 않아 1인당 '+G+'게임으로 줄였어요.'}
   if(G<1){$('out').innerHTML='<div class="card">코트 시간이 부족해요. 시간대나 게임당 시간을 조정해 주세요.</div>';return}
-  var T=Math.floor(G*N/4),best=null,bc=1e9,bn=-1,bv=1e9,ok=false;
-  for(var at=0;at<150;at++){var pl=planR(md,nA,nB,slots,T,arr,at<100);if(pl.n>bn||(pl.n===bn&&(pl.viol<bv||(pl.viol===bv&&pl.cost<bc)))){bn=pl.n;bv=pl.viol;bc=pl.cost;best=pl.games}}
+  var T=Math.floor(G*N/4),best=null,bc=1e9,bn=-1,bv=1e9,bg=1e9,ok=false;
+  var av=$('s3').checked;
+  for(var at=0;at<200;at++){var pl=planR(md,nA,nB,slots,T,arr,av&&at<100,av),vv=av?pl.viol:0;if(pl.n>bn||(pl.n===bn&&(pl.gap<bg||(pl.gap===bg&&(vv<bv||(vv===bv&&pl.cost<bc)))))){bn=pl.n;bg=pl.gap;bv=vv;bc=pl.cost;best=pl.games}}
   var tot=0;slots.forEach(function(s,si){s.g=best[si]||[];tot+=s.g.length});ok=tot===T;
-  if(bv>0)note+=' 코트 자리 때문에 연속 3게임을 피하지 못한 경우가 있어요.';
+  if(bv>0)note+=' 코트를 빈틈없이 채우는 걸 우선해서, 일부 선수는 3라운드 연속으로 치게 돼요.';
   if(!ok)note+=' 도착 시간 때문에 '+T+'게임 중 '+tot+'게임만 배정했어요.';
   ST={mode:md,A:A,B:B,arr:arr,mn:mn,note:note,R:slots.filter(function(s){return s.g.length}).map(function(s){return{t:s.t,g:s.g}}),sc:{}};
   save();render();
