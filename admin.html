@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>KDK 관리 (입력용)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f6f7f4;--card:#fff;--tx:#1d2b1f;--sub:#5d6b5f;--ac:#2f7d4f;--b:#d9822b;--ln:#dfe4dc;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#141a15;--card:#1d261f;--tx:#e8efe9;--sub:#9bab9e;--ac:#5ec286;--b:#f0a45d;--ln:#2d3a2f}}
+:root[data-theme="dark"]{--bg:#141a15;--card:#1d261f;--tx:#e8efe9;--sub:#9bab9e;--ac:#5ec286;--b:#f0a45d;--ln:#2d3a2f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;line-height:1.5}
+main{max-width:640px;margin:0 auto;padding:16px}
+h1{font-size:1.3rem;margin:4px 0 12px}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:12px;padding:14px;margin-bottom:12px}
+label{display:block;font-size:.85rem;color:var(--sub);margin:8px 0 4px}
+textarea,input{width:100%;padding:8px;border:1px solid var(--ln);border-radius:8px;background:var(--bg);color:var(--tx);font-size:1rem;font-family:inherit}
+textarea{height:150px}
+.row{display:flex;gap:8px}.row>div{flex:1}
+button{background:var(--ac);color:#fff;border:0;border-radius:8px;padding:10px 14px;font-size:1rem;margin-top:12px;margin-right:6px}
+button.s{background:var(--bg);color:var(--tx);border:1px solid var(--ln)}
+.rd{font-weight:700;margin:12px 0 4px;color:var(--ac)}
+.g{padding:8px 0;border-top:1px solid var(--ln)}
+.ct{font-size:.8rem;color:var(--sub)}
+.side{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:2px 0}
+.sc{width:68px;text-align:center;padding:6px}
+.tA{color:var(--ac)}.tB{color:var(--b)}
+.rest{font-size:.85rem;color:var(--sub);margin-top:4px}
+.ov{overflow-x:auto}table{border-collapse:collapse;font-size:.9rem;width:100%}td,th{padding:5px 6px;border-bottom:1px solid var(--ln);text-align:center;white-space:nowrap}
+td.n{text-align:left}
+.big{font-size:1.05rem;margin-bottom:6px}
+.ro main>.card{display:none}.ro .sc{pointer-events:none;background:transparent}
+</style>
+</head>
+<body>
+<main>
+<h1 id="ttl">🎾 KDK 단체전 대진표</h1>
+<div class="rest" id="live" style="margin:-8px 0 12px"></div>
+<div class="card"><b>GitHub 저장</b>
+<div class="rest" id="gst">저장하면 클럽원 화면에 1~2분 뒤 반영돼요.</div>
+<details><summary class="rest" style="margin-top:8px">GitHub 연결 설정</summary>
+<label>토큰 (이 기기에만 저장돼요)</label><input id="gt" type="password" autocomplete="off">
+<div class="row"><div><label>계정명</label><input id="go" value="movetosub"></div><div><label>저장소</label><input id="gr" value="bracket_for_tennis"></div></div>
+</details>
+<button onclick="ghSave()">GitHub에 저장</button><button class="s" onclick="ghLoad()">GitHub에서 불러오기</button></div>
+<div class="card"><div class="row"><div><label>클럽명</label><input id="cn"></div><div><label>대회명</label><input id="tn"></div></div></div>
+<div class="card">
+<label>진행 방식</label>
+<select id="md" style="width:100%;padding:8px;border:1px solid var(--ln);border-radius:8px;background:var(--bg);color:var(--tx);font-size:1rem"><option value="t">단체전 (조 편성)</option><option value="i">개인전 (조 편성 안 함)</option></select>
+<div class="row">
+<div><label id="la">A조 (한 줄에 한 명)</label><textarea id="ta"></textarea></div>
+<div id="db"><label>B조 (한 줄에 한 명)</label><textarea id="tb"></textarea></div>
+</div>
+<button class="s" id="rb" onclick="rsplit()">전체 랜덤 조편성</button>
+<label>시간대별 코트 수 (한 줄에 하나: 시작-끝 코트수)</label>
+<textarea id="blk" style="height:70px">15:00-17:00 2
+17:00-19:00 1</textarea>
+<div class="row">
+<div><label>1인당 목표 게임 수</label><input id="gp" type="number" min="1" max="10" value="4"></div>
+<div><label>게임당 시간(분)</label><input id="mn" type="number" min="10" max="120" value="30"></div>
+</div>
+<button onclick="gen()">대진표 만들기</button>
+</div>
+<div id="out"></div>
+<div class="card"><b>기록 백업</b><div class="rest">기록은 이 기기의 브라우저에 저장돼요. 보관하거나 다른 기기로 옮기려면 내보내기로 복사해 두세요.</div>
+<textarea id="bk" style="height:70px"></textarea>
+<button class="s" onclick="bkOut()">내보내기</button><button class="s" onclick="bkIn()">불러오기</button></div>
+</main>
+<script>
+var $=function(i){return document.getElementById(i)};
+var ST=null;
+try{ST=JSON.parse(localStorage.getItem('kdk2'))}catch(e){}
+if(ST&&!ST.R)ST=null;
+var DB=null,OWN=true,wt=null;
+function save(){try{localStorage.setItem('kdk2',JSON.stringify(ST))}catch(e){}push()}
+function push(){if(!DB||!OWN)return;clearTimeout(wt);wt=setTimeout(function(){try{Promise.resolve(DB.doc('kdk/state').set({meta:MT,st:ST||null,at:Date.now()})).catch(function(){})}catch(e){}},500)}
+var MT={c:'스플릿',t:'2026년 하반기 대회'};
+try{var m0=JSON.parse(localStorage.getItem('kdk-meta'));if(m0&&m0.c)MT=m0}catch(e){}
+function showT(){$('ttl').textContent='🎾 '+(MT.c||'클럽')+' · '+(MT.t||'KDK 대진표')}
+function setMeta(){MT.c=$('cn').value.trim();MT.t=$('tn').value.trim();try{localStorage.setItem('kdk-meta',JSON.stringify(MT))}catch(e){}showT();push()}
+$('cn').value=MT.c;$('tn').value=MT.t;$('cn').oninput=setMeta;$('tn').oninput=setMeta;showT();
+function lines(v){return v.split('\n').map(function(s){return s.trim()}).filter(Boolean)}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function hm(t){return ('0'+Math.floor(t/60)).slice(-2)+':'+('0'+t%60).slice(-2)}
+function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t}return a}
+function k(a,b){return a<b?a+'-'+b:b+'-'+a}
+if(ST){$('ta').value=ST.A.join('\n');$('tb').value=ST.B.join('\n')}
+else{$('ta').value=[1,2,3,4,5,6,7,8].map(function(i){return '회원'+i}).join('\n');$('tb').value=[9,10,11,12,13,14,15].map(function(i){return '회원'+i}).join('\n')}
+function setMode(){var t=$('md').value==='t';$('db').style.display=t?'':'none';$('rb').style.display=t?'':'none';$('la').textContent=t?'A조 (한 줄에 한 명)':'참가자 (한 줄에 한 명)'}
+$('md').onchange=function(){if($('md').value==='i'){$('ta').value=lines($('ta').value).concat(lines($('tb').value)).join('\n');$('tb').value=''}else{rsplit()}setMode()};
+if(ST&&ST.mode)$('md').value=ST.mode;
+setMode();
+function rsplit(){
+  var all=shuffle(lines($('ta').value).concat(lines($('tb').value))),h=Math.ceil(all.length/2);
+  $('ta').value=all.slice(0,h).join('\n');$('tb').value=all.slice(h).join('\n');
+}
+function pairsOf(ids,cnt){
+  var s=shuffle(ids.slice()).sort(function(a,b){return cnt[a]-cnt[b]});
+  var m=cnt[s[1]],pool=s.filter(function(i){return cnt[i]<=m}),must=s.filter(function(i){return cnt[i]<m}),r=[];
+  for(var i=0;i<pool.length;i++)for(var j=i+1;j<pool.length;j++){
+    var ok=must.every(function(x){return x===pool[i]||x===pool[j]});
+    if(ok)r.push([pool[i],pool[j]]);
+  }
+  return r;
+}
+function build(nA,nB,T){
+  var idA=[],idB=[],best=null,bc=1e9,i;
+  for(i=0;i<nA;i++)idA.push(i);for(i=0;i<nB;i++)idB.push(nA+i);
+  for(var t=0;t<100;t++){
+    var cnt=Array(nA+nB).fill(0),pt={},op={},games=[],cost=0;
+    for(var g=0;g<T;g++){
+      var PA=pairsOf(idA,cnt),PB=pairsOf(idB,cnt),bk=1e9,bs=null;
+      PA.forEach(function(a){PB.forEach(function(b){
+        var c=(pt[k(a[0],a[1])]||0)*10+(pt[k(b[0],b[1])]||0)*10+Math.random();
+        a.forEach(function(x){b.forEach(function(y){c+=op[k(x,y)]||0})});
+        if(c<bk){bk=c;bs=[a,b]}
+      })});
+      cost+=bk;
+      var a=bs[0],b=bs[1];
+      pt[k(a[0],a[1])]=(pt[k(a[0],a[1])]||0)+1;pt[k(b[0],b[1])]=(pt[k(b[0],b[1])]||0)+1;
+      a.forEach(function(x){b.forEach(function(y){op[k(x,y)]=(op[k(x,y)]||0)+1})});
+      a.concat(b).forEach(function(p){cnt[p]++});games.push(bs);
+    }
+    if(cost<bc){bc=cost;best=games}
+  }
+  return best;
+}
+function buildI(n,T){
+  var best=null,bc=1e9;
+  for(var t=0;t<300;t++){
+    var cnt=Array(n).fill(0),pt={},op={},games=[],cost=0;
+    for(var g=0;g<T;g++){
+      var idx=shuffle(Array.from({length:n},function(_,i){return i}));
+      idx.sort(function(a,b){return cnt[a]-cnt[b]});
+      var m=cnt[idx[3]],must=idx.slice(0,4).filter(function(i){return cnt[i]<m});
+      var rest=shuffle(idx.filter(function(i){return cnt[i]<=m&&must.indexOf(i)<0}));
+      var four=must.concat(rest).slice(0,4),bk=1e9,bs=null;
+      [[[0,1],[2,3]],[[0,2],[1,3]],[[0,3],[1,2]]].forEach(function(sp){
+        var a=[four[sp[0][0]],four[sp[0][1]]],b=[four[sp[1][0]],four[sp[1][1]]];
+        var c=(pt[k(a[0],a[1])]||0)*10+(pt[k(b[0],b[1])]||0)*10+Math.random();
+        a.forEach(function(x){b.forEach(function(y){c+=op[k(x,y)]||0})});
+        if(c<bk){bk=c;bs=[a,b]}
+      });
+      cost+=bk;
+      var a=bs[0],b=bs[1];
+      pt[k(a[0],a[1])]=(pt[k(a[0],a[1])]||0)+1;pt[k(b[0],b[1])]=(pt[k(b[0],b[1])]||0)+1;
+      a.forEach(function(x){b.forEach(function(y){op[k(x,y)]=(op[k(x,y)]||0)+1})});
+      four.forEach(function(p){cnt[p]++});games.push(bs);
+    }
+    if(cost<bc){bc=cost;best=games}
+  }
+  return best;
+}
+function gen(){
+  var md=$('md').value,A=lines($('ta').value),B=md==='t'?lines($('tb').value):[],nA=A.length,nB=B.length,N=nA+nB;
+  if(md==='t'&&(nA<2||nB<2)){$('out').innerHTML='<div class="card">각 조에 최소 2명이 필요해요.</div>';return}
+  if(md==='i'&&N<4){$('out').innerHTML='<div class="card">참가자는 최소 4명이 필요해요.</div>';return}
+  var G=+$('gp').value||4,mn=+$('mn').value||30,slots=[],lim=md==='t'?Math.floor(Math.min(nA,nB)/2):Math.floor(N/4);
+  $('blk').value.split('\n').forEach(function(l){
+    var m=l.match(/(\d{1,2}):(\d{2})\s*[-~]\s*(\d{1,2}):(\d{2})\s+(\d+)/);if(!m)return;
+    var s=+m[1]*60+ +m[2],e=+m[3]*60+ +m[4],c=Math.min(+m[5],lim);
+    for(var t=s;t+mn<=e;t+=mn)slots.push({t:t,c:c,g:[],u:{}});
+  });
+  var cap=slots.reduce(function(a,s){return a+s.c},0),note='';
+  if(Math.floor(G*N/4)>cap){G=Math.floor(cap*4/N);note='코트 시간에 다 들어가지 않아 1인당 '+G+'게임으로 줄였어요.'}
+  if(G<1){$('out').innerHTML='<div class="card">코트 시간이 부족해요. 시간대나 게임당 시간을 조정해 주세요.</div>';return}
+  var T=Math.floor(G*N/4),games,ok=false;
+  for(var at=0;at<15&&!ok;at++){
+    games=md==='t'?build(nA,nB,T):buildI(N,T);slots.forEach(function(s){s.g=[];s.u={}});ok=true;
+    games.forEach(function(gm){
+      var ps=gm[0].concat(gm[1]),placed=false;
+      for(var r=0;r<slots.length&&!placed;r++){
+        if(slots[r].g.length<slots[r].c&&!ps.some(function(p){return slots[r].u[p]})){slots[r].g.push(gm);ps.forEach(function(p){slots[r].u[p]=1});placed=true}
+      }
+      if(!placed)ok=false;
+    });
+  }
+  if(!ok)note+=' 일부 게임이 시간표에 배정되지 않았어요. 다시 눌러 보세요.';
+  ST={mode:md,A:A,B:B,mn:mn,note:note,R:slots.filter(function(s){return s.g.length}).map(function(s){return{t:s.t,g:s.g}}),sc:{}};
+  save();render();
+}
+function side(t,ids,g,s,v){
+  var nm=ST.A.concat(ST.B);
+  return '<div class="side"><span>'+(ST.mode==='i'?'':'<b class="t'+t+'">'+t+'조</b> ')+ids.map(function(i){return esc(nm[i])}).join(' · ')+'</span><input class="sc" type="number" inputmode="numeric" min="0" value="'+esc(v)+'" oninput="setSc('+g+','+s+',this.value)"></div>';
+}
+function setSc(g,s,v){if(!OWN)return;var x=ST.sc[g]||['',''];x[s]=v;ST.sc[g]=x;save();stand()}
+function render(){
+  if(!ST)return;
+  var nm=ST.A.concat(ST.B),gi=0,h='<div id="st"></div><div class="card"><b>대진표</b> <span class="rest">게임 점수를 입력하면 결과가 자동 계산돼요</span>'+(ST.note?'<div class="rest">'+esc(ST.note)+'</div>':'');
+  ST.R.forEach(function(r,ri){
+    h+='<div class="rd">'+hm(r.t)+'~'+hm(r.t+ST.mn)+' (라운드 '+(ri+1)+')</div>';
+    var used={};
+    r.g.forEach(function(gm,ci){
+      var sc=ST.sc[gi]||['',''];
+      gm[0].concat(gm[1]).forEach(function(p){used[p]=1});
+      h+='<div class="g"><div class="ct">코트 '+(ci+1)+'</div>'+side('A',gm[0],gi,0,sc[0])+side('B',gm[1],gi,1,sc[1])+'</div>';
+      gi++;
+    });
+    var rs=nm.filter(function(_,i){return !used[i]});
+    if(rs.length)h+='<div class="rest">휴식: '+rs.map(esc).join(', ')+'</div>';
+  });
+  $('out').innerHTML=h+'</div>';stand();
+}
+function stand(){
+  var nm=ST.A.concat(ST.B),P=nm.map(function(){return{w:0,l:0,d:0,f:0,a:0}}),tw=[0,0,0],tp=[0,0],done=0,gi=0;
+  ST.R.forEach(function(r){r.g.forEach(function(gm){
+    var sc=ST.sc[gi++];if(!sc||sc[0]===''||sc[1]==='')return;
+    var x=+sc[0],y=+sc[1];done++;tp[0]+=x;tp[1]+=y;
+    if(x>y)tw[0]++;else if(y>x)tw[1]++;else tw[2]++;
+    gm[0].forEach(function(p){var q=P[p];q.f+=x;q.a+=y;if(x>y)q.w++;else if(x<y)q.l++;else q.d++});
+    gm[1].forEach(function(p){var q=P[p];q.f+=y;q.a+=x;if(y>x)q.w++;else if(y<x)q.l++;else q.d++});
+  })});
+  var el=$('st');
+  if(!done){el.innerHTML='<div class="card"><b>결과</b><div class="rest">아직 입력된 점수가 없어요.</div></div>';return}
+  var lead=tw[0]===tw[1]?(tp[0]===tp[1]?'동점':(tp[0]>tp[1]?'A조 앞섬(득점)':'B조 앞섬(득점)')):(tw[0]>tw[1]?'A조 앞섬':'B조 앞섬');
+  var o=nm.map(function(_,i){return i}).sort(function(a,b){var p=P[a],q=P[b];return q.w-p.w||(q.f-q.a)-(p.f-p.a)||q.f-p.f});
+  var nA=ST.A.length,ind=ST.mode==='i',txt=MT.c+' '+MT.t+'\n[단체전] A조 '+tw[0]+'승 '+tp[0]+'점 vs B조 '+tw[1]+'승 '+tp[1]+'점 ('+lead+')\n\n[개인 순위]\n';
+  var h=ST.mode==='i'?'':'<div class="card"><b>단체전</b><div class="big"><b class="tA">A조</b> '+tw[0]+'승 '+tp[0]+'점 &nbsp;vs&nbsp; <b class="tB">B조</b> '+tw[1]+'승 '+tp[1]+'점'+(tw[2]?' · 무 '+tw[2]:'')+'</div><div class="rest">'+lead+' · 입력된 '+done+'게임 기준</div></div>';
+  h+='<div class="card ov"><b>개인전 순위</b><table><tr><th>순위</th><th>이름</th>'+(ind?'':'<th>조</th>')+'<th>경기</th><th>승</th><th>패</th><th>무</th><th>득실</th></tr>';
+  o.forEach(function(i,r){
+    var p=P[i],t=i<nA?'A':'B',d=p.f-p.a;
+    h+='<tr><td>'+(r+1)+'</td><td class="n">'+esc(nm[i])+'</td>'+(ind?'':'<td class="t'+t+'">'+t+'</td>')+'<td>'+(p.w+p.l+p.d)+'</td><td>'+p.w+'</td><td>'+p.l+'</td><td>'+p.d+'</td><td>'+(d>0?'+':'')+d+'</td></tr>';
+    txt+=(r+1)+'위 '+nm[i]+(ind?'':'('+t+')')+' '+p.w+'승 '+p.l+'패'+(p.d?' '+p.d+'무':'')+' 득실 '+(d>0?'+':'')+d+'\n';
+  });
+  h+='</table><div class="rest">순위: 승수 → 득실차 → 득점 순</div></div>';
+  h+='<div class="card"><label>복사용 결과 (단톡방에 붙여넣기)</label><textarea id="cp" readonly style="height:110px"></textarea><button class="s" onclick="cpy()">복사</button></div>';
+  if(ind)txt=MT.c+' '+MT.t+'\n'+txt.slice(txt.indexOf('[개인 순위]'));el.innerHTML=h;$('cp').value=txt;
+}
+function bkOut(){$('bk').value=JSON.stringify({meta:MT,st:ST});$('bk').select();try{document.execCommand('copy')}catch(e){}}
+function bkIn(){try{var d=JSON.parse($('bk').value);if(d.meta){MT=d.meta;$('cn').value=MT.c;$('tn').value=MT.t;setMeta()}if(d.st&&d.st.R){ST=d.st;save();$('ta').value=ST.A.join('\n');$('tb').value=ST.B.join('\n');render()}}catch(e){$('bk').value='형식이 올바르지 않아요.'}}
+function cpy(){var e=$('cp');e.select();try{document.execCommand('copy')}catch(x){}}
+render();
+function gcfg(){var c={t:$('gt').value.trim(),o:$('go').value.trim(),r:$('gr').value.trim()};try{localStorage.setItem('kdk-gh',JSON.stringify(c))}catch(e){}return c}
+(function(){try{var c=JSON.parse(localStorage.getItem('kdk-gh'));if(c){$('gt').value=c.t||'';$('go').value=c.o||'movetosub';$('gr').value=c.r||'bracket_for_tennis'}}catch(e){}})();
+function gmsg(m){$('gst').textContent=m}
+function b64(x){return btoa(unescape(encodeURIComponent(x)))}
+function ub64(x){return decodeURIComponent(escape(atob(x.replace(/\n/g,''))))}
+function gapi(c,method,body){
+  return fetch('https://api.github.com/repos/'+encodeURIComponent(c.o)+'/'+encodeURIComponent(c.r)+'/contents/data.json',{method:method,headers:{'Authorization':'Bearer '+c.t,'Accept':'application/vnd.github+json'},body:body?JSON.stringify(body):undefined});
+}
+function ghSave(){
+  var c=gcfg();
+  if(!c.t){gmsg('토큰을 먼저 입력해 주세요. (GitHub 연결 설정)');return}
+  if(!ST){gmsg('저장할 대진표가 없어요. 먼저 대진표를 만들어 주세요.');return}
+  gmsg('저장 중…');
+  gapi(c,'GET').then(function(r){return r.status===404?{sha:null}:(r.ok?r.json():Promise.reject(r.status))}).then(function(j){
+    var body={message:'KDK 결과 업데이트',content:b64(JSON.stringify({meta:MT,st:ST})+'\n')};
+    if(j.sha)body.sha=j.sha;
+    return gapi(c,'PUT',body);
+  }).then(function(r){
+    if(!r.ok)return Promise.reject(r.status);
+    gmsg('저장했어요. 클럽원 화면에는 1~2분 뒤 반영돼요. ('+new Date().toLocaleTimeString('ko-KR')+')');
+  }).catch(function(e){gmsg('저장에 실패했어요 ('+e+'). 토큰, 계정명, 저장소 이름, 권한을 확인해 주세요.')});
+}
+function ghLoad(){
+  var c=gcfg();
+  if(!c.t){gmsg('토큰을 먼저 입력해 주세요. (GitHub 연결 설정)');return}
+  gmsg('불러오는 중…');
+  gapi(c,'GET').then(function(r){return r.ok?r.json():Promise.reject(r.status)}).then(function(j){
+    var d=JSON.parse(ub64(j.content));
+    if(d.meta&&d.meta.c){MT=d.meta;$('cn').value=MT.c;$('tn').value=MT.t;showT()}
+    if(d.st&&d.st.R){ST=d.st;save();$('ta').value=(ST.A||[]).join('\n');$('tb').value=(ST.B||[]).join('\n');if(ST.mode)$('md').value=ST.mode;setMode();render()}
+    gmsg('불러왔어요.');
+  }).catch(function(e){gmsg('불러오지 못했어요 ('+e+'). 토큰, 계정명, 저장소 이름, 권한을 확인해 주세요.')});
+}
+</script>
+</body>
+</html>
