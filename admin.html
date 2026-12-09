@@ -42,7 +42,7 @@ td.n{text-align:left}
 <label>토큰 (이 기기에만 저장돼요)</label><input id="gt" type="password" autocomplete="off">
 <div class="row"><div><label>계정명</label><input id="go" value="movetosub"></div><div><label>저장소</label><input id="gr" value="bracket_for_tennis"></div></div>
 </details>
-<button onclick="ghSave()">GitHub에 저장</button><button class="s" onclick="ghLoad()">GitHub에서 불러오기</button></div>
+<button onclick="ghSave()">GitHub에 저장</button><button class="s" onclick="ghLoad()">GitHub에서 불러오기</button><button class="s" onclick="hsList()">과거 대진표 불러오기</button><div id="hl" style="margin-top:8px"></div></div>
 <div class="card"><div class="row"><div><label>클럽명</label><input id="cn"></div><div><label>대회명</label><input id="tn"></div></div></div>
 <div class="card">
 <label>진행 방식</label>
@@ -61,7 +61,8 @@ td.n{text-align:left}
 <div><label>게임당 시간(분)</label><input id="mn" type="number" min="10" max="120" value="30"></div>
 </div>
 <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input id="s3" type="checkbox" style="width:auto" checked>3라운드 연속 게임 금지 (인원이 적으면 코트가 비어요)</label>
-<button onclick="gen()">대진표 만들기</button>
+<button id="gb" onclick="gen()">대진표 만들기</button>
+<div class="rest" id="gl"></div>
 </div>
 <div id="out"></div>
 </main>
@@ -195,7 +196,12 @@ function planR(md,nA,nB,slots,T,arr,strict,av){
 }
 function parseP(v){var nm=[],ar=[];lines(v).forEach(function(l){var m=l.match(/^(.+?)(?:\s+|\s*@\s*)(\d{1,2}):(\d{2})$/);if(m){nm.push(m[1].trim());ar.push(+m[2]*60+ +m[3])}else{nm.push(l);ar.push(0)}});return{n:nm,a:ar}}
 function fillT(){var arr=ST.arr||[],nA=ST.A.length;function ln(n,i){return n+(arr[i]?' '+hm(arr[i]):'')}$('ta').value=ST.A.map(function(n,i){return ln(n,i)}).join('\n');$('tb').value=(ST.B||[]).map(function(n,i){return ln(n,nA+i)}).join('\n')}
+function hasScores(){return !!(ST&&ST.sc&&Object.keys(ST.sc).some(function(g){return (ST.sc[g]||[]).some(function(v){return v!==''&&v!=null})}))}
+function updGen(){var h=hasScores();$('gb').disabled=h;$('gb').style.opacity=h?.5:1;$('gl').textContent=h?'점수가 입력돼 있어서 새로 만들 수 없어요. 입력한 점수를 모두 지우면 만들 수 있어요.':''}
+function newId(){var d=new Date(),p=function(n){return ('0'+n).slice(-2)};return d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+'-'+p(d.getHours())+p(d.getMinutes())}
+function safeN(x){return String(x||'대회').replace(/[^0-9A-Za-z가-힣]+/g,'_').slice(0,40)}
 function gen(){
+  if(hasScores()){updGen();return}
   var md=$('md').value,PA=parseP($('ta').value),PB=md==='t'?parseP($('tb').value):{n:[],a:[]},A=PA.n,B=PB.n,arr=PA.a.concat(PB.a),nA=A.length,nB=B.length,N=nA+nB;
   if(md==='t'&&(nA<2||nB<2)){$('out').innerHTML='<div class="card">각 조에 최소 2명이 필요해요.</div>';return}
   if(md==='i'&&N<4){$('out').innerHTML='<div class="card">참가자는 최소 4명이 필요해요.</div>';return}
@@ -208,20 +214,21 @@ function gen(){
   var cap=slots.reduce(function(a,s){return a+s.c},0),note='';
   if(Math.floor(G*N/4)>cap){G=Math.floor(cap*4/N);note='코트 시간에 다 들어가지 않아 1인당 '+G+'게임으로 줄였어요.'}
   if(G<1){$('out').innerHTML='<div class="card">코트 시간이 부족해요. 시간대나 게임당 시간을 조정해 주세요.</div>';return}
+  if(!confirm('대진표를 새로 만들까요?'+(ST?'\n지금 화면의 대진표는 새 대진표로 바뀌어요. GitHub에 저장하지 않았다면 사라져요.':'')))return;
   var T=Math.floor(G*N/4),best=null,bc=1e9,bn=-1,bv=1e9,bg=1e9,ok=false;
   var av=$('s3').checked;
   for(var at=0;at<200;at++){var pl=planR(md,nA,nB,slots,T,arr,av,av),vv=av?pl.viol:0;if(pl.n>bn||(pl.n===bn&&(pl.gap<bg||(pl.gap===bg&&(vv<bv||(vv===bv&&pl.cost<bc)))))){bn=pl.n;bg=pl.gap;bv=vv;bc=pl.cost;best=pl.games}}
   var tot=0;slots.forEach(function(s,si){s.g=best[si]||[];tot+=s.g.length});ok=tot===T;
   if(bv>0)note+=' 코트를 빈틈없이 채우는 걸 우선해서, 일부 선수는 3라운드 연속으로 치게 돼요.';
   if(!ok)note+=' 도착 시간 때문에 '+T+'게임 중 '+tot+'게임만 배정했어요.';
-  ST={mode:md,A:A,B:B,arr:arr,mn:mn,note:note,R:slots.filter(function(s){return s.g.length}).map(function(s){return{t:s.t,g:s.g}}),sc:{}};
-  save();render();
+  ST={mode:md,hf:newId()+'__'+safeN(MT.t)+'.json',A:A,B:B,arr:arr,mn:mn,note:note,R:slots.filter(function(s){return s.g.length}).map(function(s){return{t:s.t,g:s.g}}),sc:{}};
+  save();render();updGen();
 }
 function side(t,ids,g,s,v){
   var nm=ST.A.concat(ST.B);
   return '<div class="side"><span>'+(ST.mode==='i'?'':'<b class="t'+t+'">'+t+'조</b> ')+ids.map(function(i){return esc(nm[i])}).join(' · ')+'</span><input class="sc" type="number" inputmode="numeric" min="0" value="'+esc(v)+'" oninput="setSc('+g+','+s+',this.value)"></div>';
 }
-function setSc(g,s,v){if(!OWN)return;var x=ST.sc[g]||['',''];x[s]=v;ST.sc[g]=x;save();stand()}
+function setSc(g,s,v){if(!OWN)return;var x=ST.sc[g]||['',''];x[s]=v;ST.sc[g]=x;save();stand();updGen()}
 function render(){
   if(!ST)return;
   var nm=ST.A.concat(ST.B),gi=0,h='<div id="st"></div><div class="card"><b>대진표</b> <span class="rest">게임 점수를 입력하면 결과가 자동 계산돼요</span>'+(ST.note?'<div class="rest">'+esc(ST.note)+'</div>':'');
@@ -237,7 +244,7 @@ function render(){
     var rs=nm.map(function(_,i){return i}).filter(function(i){return !used[i]}).map(function(i){return esc(nm[i])+((ST.arr&&ST.arr[i]>r.t)?'(미도착)':'')});
     if(rs.length)h+='<div class="rest">휴식: '+rs.join(', ')+'</div>';
   });
-  $('out').innerHTML=h+'</div>';stand();
+  $('out').innerHTML=h+'</div>';stand();updGen();
 }
 function stand(){
   var nm=ST.A.concat(ST.B),nA=ST.A.length,ind=ST.mode==='i',P=nm.map(function(){return{w:0,l:0,d:0,f:0,a:0,s:0}}),tw=[0,0,0],tp=[0,0],done=0,gi=0;
@@ -274,22 +281,54 @@ function gcfg(){var c={t:$('gt').value.trim(),o:$('go').value.trim(),r:$('gr').v
 function gmsg(m){$('gst').textContent=m}
 function b64(x){return btoa(unescape(encodeURIComponent(x)))}
 function ub64(x){return decodeURIComponent(escape(atob(x.replace(/\n/g,''))))}
-function gapi(c,method,body){
-  return fetch('https://api.github.com/repos/'+encodeURIComponent(c.o)+'/'+encodeURIComponent(c.r)+'/contents/data.json',{method:method,headers:{'Authorization':'Bearer '+c.t,'Accept':'application/vnd.github+json'},body:body?JSON.stringify(body):undefined});
+function gapi(c,method,body,path){
+  return fetch('https://api.github.com/repos/'+encodeURIComponent(c.o)+'/'+encodeURIComponent(c.r)+'/contents/'+(path||'data.json'),{method:method,headers:{'Authorization':'Bearer '+c.t,'Accept':'application/vnd.github+json'},body:body?JSON.stringify(body):undefined});
+}
+function putFile(c,path,obj){
+  return gapi(c,'GET',null,path).then(function(r){return r.status===404?{sha:null}:(r.ok?r.json():Promise.reject(r.status))}).then(function(j){
+    var body={message:'KDK 결과 업데이트',content:b64(JSON.stringify(obj)+'\n')};
+    if(j.sha)body.sha=j.sha;
+    return gapi(c,'PUT',body,path);
+  }).then(function(r){if(!r.ok)return Promise.reject(r.status)});
 }
 function ghSave(){
   var c=gcfg();
   if(!c.t){gmsg('토큰을 먼저 입력해 주세요. (GitHub 연결 설정)');return}
   if(!ST){gmsg('저장할 대진표가 없어요. 먼저 대진표를 만들어 주세요.');return}
+  if(!ST.hf){ST.hf=newId()+'__'+safeN(MT.t)+'.json';save()}
   gmsg('저장 중…');
-  gapi(c,'GET').then(function(r){return r.status===404?{sha:null}:(r.ok?r.json():Promise.reject(r.status))}).then(function(j){
-    var body={message:'KDK 결과 업데이트',content:b64(JSON.stringify({meta:MT,st:ST})+'\n')};
-    if(j.sha)body.sha=j.sha;
-    return gapi(c,'PUT',body);
-  }).then(function(r){
-    if(!r.ok)return Promise.reject(r.status);
+  var d={meta:MT,st:ST};
+  putFile(c,'data.json',d).then(function(){return putFile(c,'history/'+encodeURIComponent(ST.hf),d)}).then(function(){
     gmsg('저장했어요. 클럽원 화면에는 1~2분 뒤 반영돼요. ('+new Date().toLocaleTimeString('ko-KR')+')');
   }).catch(function(e){gmsg('저장에 실패했어요 ('+e+'). 토큰, 계정명, 저장소 이름, 권한을 확인해 주세요.')});
+}
+function hsList(){
+  var c=gcfg();
+  if(!c.t){gmsg('토큰을 먼저 입력해 주세요. (GitHub 연결 설정)');return}
+  gmsg('목록을 불러오는 중…');
+  gapi(c,'GET',null,'history').then(function(r){return r.status===404?[]:(r.ok?r.json():Promise.reject(r.status))}).then(function(a){
+    a=a.filter(function(f){return /\.json$/.test(f.name)}).sort(function(x,y){return x.name<y.name?1:-1});
+    if(!a.length){$('hl').innerHTML='';gmsg('저장된 과거 대진표가 없어요.');return}
+    var h='<select id="hs" style="width:100%;padding:8px;border:1px solid var(--ln);border-radius:8px;background:var(--bg);color:var(--tx);font-size:1rem">'+a.map(function(f){
+      var m=f.name.match(/^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})__(.*)\.json$/);
+      var lb=m?(m[1]+'-'+m[2]+'-'+m[3]+' '+m[4]+':'+m[5]+' '+m[6].replace(/_/g,' ')):f.name;
+      return '<option value="'+esc(f.name)+'">'+esc(lb)+'</option>';
+    }).join('')+'</select><button class="s" onclick="hsLoad()">선택한 대진표 불러오기</button>';
+    $('hl').innerHTML=h;gmsg('불러올 대진표를 선택하세요.');
+  }).catch(function(e){gmsg('목록을 불러오지 못했어요 ('+e+'). 토큰, 계정명, 저장소 이름, 권한을 확인해 주세요.')});
+}
+function hsLoad(){
+  var c=gcfg(),sel=$('hs');
+  if(!sel||!sel.value)return;
+  if(hasScores()&&!confirm('지금 화면의 대진표가 바뀌어요. GitHub에 저장하지 않은 점수는 사라져요. 불러올까요?'))return;
+  var name=sel.value;
+  gmsg('불러오는 중…');
+  gapi(c,'GET',null,'history/'+encodeURIComponent(name)).then(function(r){return r.ok?r.json():Promise.reject(r.status)}).then(function(j){
+    var d=JSON.parse(ub64(j.content));
+    if(d.meta&&d.meta.c){MT=d.meta;$('cn').value=MT.c;$('tn').value=MT.t;showT();try{localStorage.setItem('kdk-meta',JSON.stringify(MT))}catch(e){}}
+    if(d.st&&d.st.R){ST=d.st;if(!ST.hf)ST.hf=name;save();fillT();if(ST.mode)$('md').value=ST.mode;setMode();render()}
+    gmsg('과거 대진표를 불러왔어요. GitHub에 저장하면 클럽원 화면(data.json)도 이 대진표로 바뀌어요.');
+  }).catch(function(e){gmsg('불러오지 못했어요 ('+e+').')});
 }
 function ghLoad(){
   var c=gcfg();
