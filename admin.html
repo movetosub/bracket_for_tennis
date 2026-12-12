@@ -42,7 +42,7 @@ td.n{text-align:left}
 <label>토큰 (이 기기에만 저장돼요)</label><input id="gt" type="password" autocomplete="off">
 <div class="row"><div><label>계정명</label><input id="go" value="movetosub"></div><div><label>저장소</label><input id="gr" value="bracket_for_tennis"></div></div>
 </details>
-<button onclick="ghSave()">GitHub에 저장</button><button class="s" onclick="ghLoad()">GitHub에서 불러오기</button><button class="s" onclick="hsList()">과거 대진표 불러오기</button><div id="hl" style="margin-top:8px"></div></div>
+<button onclick="ghSave()">GitHub에 저장</button><button class="s" onclick="ghLoad()">GitHub에서 불러오기</button><button class="s" onclick="hsList()">과거 대진표 불러오기</button><div id="hl" style="margin-top:8px"></div><div class="rest" style="margin-top:8px">화면 버전 12/12-3</div></div>
 <div class="card"><div class="row"><div><label>클럽명</label><input id="cn"></div><div><label>대회명</label><input id="tn"></div></div>
 <label>대진표 이름 (선택)</label><input id="bn" placeholder="예: 오후 KDK">
 <div class="row" id="tnr"><div><label>A조 이름</label><input id="tna" placeholder="A조"></div><div><label>B조 이름</label><input id="tnb" placeholder="B조"></div></div></div>
@@ -228,11 +228,10 @@ function wAt(i,r){var w=(ST.win&&ST.win[i])||((ST.arr&&ST.arr[i])?[[ST.arr[i],14
 function setRk(){if(ST){ST.rk=$('rk').value;save();stand()}}
 function fillT(){if($('rk'))$('rk').value=ST.rk||'rate';$('bn').value=ST.name||'';$('tna').value=(ST.tn&&ST.tn[0])||'';$('tnb').value=(ST.tn&&ST.tn[1])||'';var nA=ST.A.length,nB=(ST.B||[]).length,W=ST.win||(ST.arr||[]).map(function(x){return x?[[x,1440]]:[]});function ln(n,i){var t=wtx(W[i]);return n+(t?' '+t:'')}$('ta').value=ST.A.map(function(n,i){return ln(n,i)}).join('\n');$('tb').value=(ST.B||[]).map(function(n,i){return ln(n,nA+i)}).join('\n');$('tf').value=(ST.F||[]).map(function(n,i){return ln(n,nA+nB+i)}).join('\n');showT()}
 function hasScores(){return !!(ST&&ST.sc&&Object.keys(ST.sc).some(function(g){return (ST.sc[g]||[]).some(function(v){return v!==''&&v!=null})}))}
-function updGen(){var h=hasScores();$('gb').disabled=h;$('gb').style.opacity=h?.5:1;$('gl').textContent=h?'점수가 입력돼 있어서 새로 만들 수 없어요. 입력한 점수를 모두 지우면 만들 수 있어요.':''}
+function updGen(){var h=hasScores();$('gb').disabled=false;$('gb').style.opacity=1;$('gl').textContent=h?'점수가 입력돼 있어요. 새로 만들면 입력된 점수가 사라져요.':''}
 function newId(){var d=new Date(),p=function(n){return ('0'+n).slice(-2)};return d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+'-'+p(d.getHours())+p(d.getMinutes())}
 function safeN(x){return String(x||'대회').replace(/[^0-9A-Za-z가-힣]+/g,'_').slice(0,40)}
 function gen(){
-  if(hasScores()){updGen();return}
   var md=$('md').value,PA=parseP($('ta').value),PB=md==='t'?parseP($('tb').value):{n:[],a:[]},PF=md==='t'?parseP($('tf').value):{n:[],a:[]},A=PA.n,B=PB.n,F=PF.n,arr=PA.a.concat(PB.a,PF.a),nA=A.length,nB=B.length,nF=F.length,N=nA+nB+nF;
   if(md==='t'&&(nA+nF<2||nB+nF<2||N<4)){$('out').innerHTML='<div class="card">각 조에 최소 2명(깍두기 포함), 전체 4명 이상이 필요해요.</div>';return}
   if(md==='i'&&N<4){$('out').innerHTML='<div class="card">참가자는 최소 4명이 필요해요.</div>';return}
@@ -249,7 +248,7 @@ function gen(){
   });
   var cap=slots.reduce(function(a,s){return a+s.c},0),note=wu&&bl.length?'첫 경기 전 워밍업 '+wu+'분('+hm(minS)+'~'+hm(minS+wu)+')을 두었어요.':'';
   if(!cap){$('out').innerHTML='<div class="card">코트 시간을 확인해 주세요. 예: 15:00-17:00 2</div>';return}
-  if(!confirm('대진표를 새로 만들까요?'+(ST?'\n지금 화면의 대진표는 새 대진표로 바뀌어요. GitHub에 저장하지 않았다면 사라져요.':'')))return;
+  if(!confirm(hasScores()?'입력된 점수가 있어요.\n새로 만들면 지금 대진표와 입력된 점수가 모두 사라져요.\nGitHub에 저장하지 않았다면 복구할 수 없어요.\n그래도 새로 만들까요?':'대진표를 새로 만들까요?'+(ST?'\n지금 화면의 대진표는 새 대진표로 바뀌어요. GitHub에 저장하지 않았다면 사라져요.':'')))return;
   var T=Math.max(Math.floor(G*N/4),cap),best=null,bn=-1,bc=1e9,bv=1e9,bg=1e9,bs=1e9,av=$('s3').checked;
   for(var at=0;at<200;at++){var pl=planR(md,nA,nB,slots,T,arr,av,av,nF),vv=av?pl.viol:0;if(pl.n>bn||(pl.n===bn&&(pl.gap<bg||(pl.gap===bg&&(vv<bv||(vv===bv&&(pl.sp<bs||(pl.sp===bs&&pl.cost<bc)))))))){bn=pl.n;bg=pl.gap;bv=vv;bs=pl.sp;bc=pl.cost;best=pl.games}}
   var tot=0;slots.forEach(function(s,si){s.g=best[si]||[];tot+=s.g.length});var ok=tot===T;
