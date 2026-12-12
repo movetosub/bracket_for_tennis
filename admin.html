@@ -57,7 +57,7 @@ td.n{text-align:left}
 <textarea id="blk" style="height:70px">15:00-17:00 2
 17:00-19:00 1</textarea>
 <div class="row">
-<div><label>1인당 목표 게임 수</label><input id="gp" type="number" min="1" max="10" value="4"></div>
+<div><label>1인당 최소 게임 수 (코트가 남으면 더 쳐요)</label><input id="gp" type="number" min="1" max="10" value="4"></div>
 <div><label>게임당 시간(분)</label><input id="mn" type="number" min="10" max="120" value="30"></div>
 </div>
 <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input id="s3" type="checkbox" style="width:auto" checked>3라운드 연속 게임 금지 (인원이 적으면 코트가 비어요)</label>
@@ -230,13 +230,17 @@ function gen(){
     for(var t=s;t+mn<=e;t+=mn)slots.push({t:t,e:t+mn,c:c,g:[],u:{}});
   });
   var cap=slots.reduce(function(a,s){return a+s.c},0),note='';
-  if(Math.floor(G*N/4)>cap){G=Math.floor(cap*4/N);note='코트 시간에 다 들어가지 않아 1인당 '+G+'게임으로 줄였어요.'}
-  if(G<1){$('out').innerHTML='<div class="card">코트 시간이 부족해요. 시간대나 게임당 시간을 조정해 주세요.</div>';return}
+  if(!cap){$('out').innerHTML='<div class="card">코트 시간을 확인해 주세요. 예: 15:00-17:00 2</div>';return}
   if(!confirm('대진표를 새로 만들까요?'+(ST?'\n지금 화면의 대진표는 새 대진표로 바뀌어요. GitHub에 저장하지 않았다면 사라져요.':'')))return;
-  var T=Math.floor(G*N/4),best=null,bc=1e9,bn=-1,bv=1e9,bg=1e9,bs=1e9,ok=false;
-  var av=$('s3').checked;
-  for(var at=0;at<200;at++){var pl=planR(md,nA,nB,slots,T,arr,av,av),vv=av?pl.viol:0;if(pl.n>bn||(pl.n===bn&&(pl.gap<bg||(pl.gap===bg&&(vv<bv||(vv===bv&&(pl.sp<bs||(pl.sp===bs&&pl.cost<bc)))))))){bn=pl.n;bg=pl.gap;bv=vv;bs=pl.sp;bc=pl.cost;best=pl.games}}
-  var tot=0;slots.forEach(function(s,si){s.g=best[si]||[];tot+=s.g.length});ok=tot===T;
+  var T=Math.max(Math.floor(G*N/4),cap),best=null,bn=-1,bc=1e9,bv=1e9,bg=1e9,bs=1e9,ok=false,av=$('s3').checked,lastS=slots[slots.length-1],origEnd=lastS.e;
+  for(var ex=0;ex<=10&&!ok;ex++){
+    if(ex>0)slots.push({t:lastS.t+mn*ex,e:lastS.t+mn*(ex+1),c:lastS.c,g:[],u:{}});
+    best=null;bn=-1;bc=1e9;bv=1e9;bg=1e9;bs=1e9;
+    for(var at=0;at<200;at++){var pl=planR(md,nA,nB,slots,T,arr,av,av),vv=av?pl.viol:0;if(pl.n>bn||(pl.n===bn&&(pl.gap<bg||(pl.gap===bg&&(vv<bv||(vv===bv&&(pl.sp<bs||(pl.sp===bs&&pl.cost<bc)))))))){bn=pl.n;bg=pl.gap;bv=vv;bs=pl.sp;bc=pl.cost;best=pl.games}}
+    ok=bn===T;
+  }
+  var tot=0,usedEnd=0;slots.forEach(function(s,si){s.g=best[si]||[];tot+=s.g.length;if(s.g.length&&s.e>usedEnd)usedEnd=s.e});ok=tot===T;
+  if(usedEnd>origEnd)note+=' 모든 게임을 배정하려고 종료 시각('+hm(origEnd)+')을 넘겨 '+hm(usedEnd)+'까지 진행해요.';
   if(bv>0)note+=' 코트를 빈틈없이 채우는 걸 우선해서, 일부 선수는 3라운드 연속으로 치게 돼요.';
   if(!ok)note+=' 참가 가능 시간 때문에 '+T+'게임 중 '+tot+'게임만 배정했어요.';
   ST={mode:md,hf:newId()+'__'+safeN(MT.t)+'.json',A:A,B:B,win:arr,mn:mn,note:note,R:slots.filter(function(s){return s.g.length}).map(function(s){return{t:s.t,g:s.g}}),sc:{}};
