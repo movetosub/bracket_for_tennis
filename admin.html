@@ -43,7 +43,9 @@ td.n{text-align:left}
 <div class="row"><div><label>계정명</label><input id="go" value="movetosub"></div><div><label>저장소</label><input id="gr" value="bracket_for_tennis"></div></div>
 </details>
 <button onclick="ghSave()">GitHub에 저장</button><button class="s" onclick="ghLoad()">GitHub에서 불러오기</button><button class="s" onclick="hsList()">과거 대진표 불러오기</button><div id="hl" style="margin-top:8px"></div></div>
-<div class="card"><div class="row"><div><label>클럽명</label><input id="cn"></div><div><label>대회명</label><input id="tn"></div></div></div>
+<div class="card"><div class="row"><div><label>클럽명</label><input id="cn"></div><div><label>대회명</label><input id="tn"></div></div>
+<label>대진표 이름 (선택)</label><input id="bn" placeholder="예: 오후 KDK">
+<div class="row" id="tnr"><div><label>A조 이름</label><input id="tna" placeholder="A조"></div><div><label>B조 이름</label><input id="tnb" placeholder="B조"></div></div></div>
 <div class="card">
 <label>진행 방식</label>
 <select id="md" style="width:100%;padding:8px;border:1px solid var(--ln);border-radius:8px;background:var(--bg);color:var(--tx);font-size:1rem"><option value="t">단체전 (조 편성)</option><option value="i">개인전 (조 편성 안 함)</option></select>
@@ -61,7 +63,7 @@ td.n{text-align:left}
 <div><label>1인당 최소 게임 수 (코트가 남으면 더 쳐요)</label><input id="gp" type="number" min="1" max="10" value="4"></div>
 <div><label>게임당 시간(분)</label><input id="mn" type="number" min="10" max="120" value="30"></div>
 </div>
-<div class="row"><div><label>첫 경기 전 워밍업(분)</label><input id="wu" type="number" min="0" max="60" value="10"></div><div></div></div>
+<div class="row"><div><label>첫 경기 전 워밍업(분)</label><input id="wu" type="number" min="0" max="60" value="10"></div><div><label>순위 방식</label><select id="rk" onchange="setRk()" style="width:100%;padding:8px;border:1px solid var(--ln);border-radius:8px;background:var(--bg);color:var(--tx);font-size:1rem"><option value="rate">승률 방식</option><option value="pts">승점 방식</option></select></div></div>
 <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input id="s3" type="checkbox" style="width:auto" checked>3라운드 연속 게임 금지 (인원이 적으면 코트가 비어요)</label>
 <button id="gb" onclick="gen()">대진표 만들기</button>
 <div class="rest" id="gl"></div>
@@ -78,9 +80,11 @@ function save(){try{localStorage.setItem('kdk2',JSON.stringify(ST))}catch(e){}pu
 function push(){if(!DB||!OWN)return;clearTimeout(wt);wt=setTimeout(function(){try{Promise.resolve(DB.doc('kdk/state').set({meta:MT,st:ST||null,at:Date.now()})).catch(function(){})}catch(e){}},500)}
 var MT={c:'스플릿',t:'2026년 하반기 대회'};
 try{var m0=JSON.parse(localStorage.getItem('kdk-meta'));if(m0&&m0.c)MT=m0}catch(e){}
-function showT(){$('ttl').textContent='🎾 '+(MT.c||'클럽')+' · '+(MT.t||'KDK 대진표')}
+function showT(){$('ttl').textContent='🎾 '+(MT.c||'클럽')+' · '+(MT.t||'KDK 대진표');$('live').textContent=(ST&&ST.name)?'대진표: '+ST.name:''}
+function tnm(t){var n=(ST&&ST.tn)||[];return (t==='A'?n[0]:n[1])||(t+'조')}
+function setNm(){if(!ST)return;ST.name=$('bn').value.trim();ST.tn=[$('tna').value.trim(),$('tnb').value.trim()];save();showT();render()}
 function setMeta(){MT.c=$('cn').value.trim();MT.t=$('tn').value.trim();try{localStorage.setItem('kdk-meta',JSON.stringify(MT))}catch(e){}showT();push()}
-$('cn').value=MT.c;$('tn').value=MT.t;$('cn').oninput=setMeta;$('tn').oninput=setMeta;showT();
+$('cn').value=MT.c;$('tn').value=MT.t;$('cn').oninput=setMeta;$('tn').oninput=setMeta;$('bn').oninput=setNm;$('tna').oninput=setNm;$('tnb').oninput=setNm;showT();
 function lines(v){return v.split('\n').map(function(s){return s.trim()}).filter(Boolean)}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function hm(t){return ('0'+Math.floor(t/60)).slice(-2)+':'+('0'+t%60).slice(-2)}
@@ -88,7 +92,7 @@ function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()
 function k(a,b){return a<b?a+'-'+b:b+'-'+a}
 if(ST){fillT()}
 else{$('ta').value=[1,2,3,4,5,6,7,8].map(function(i){return '회원'+i}).join('\n');$('tb').value=[9,10,11,12,13,14,15].map(function(i){return '회원'+i}).join('\n')}
-function setMode(){var t=$('md').value==='t';$('db').style.display=t?'':'none';$('df').style.display=t?'':'none';$('rb').style.display=t?'':'none';$('la').textContent=t?'A조 (한 줄에 한 명)':'참가자 (한 줄에 한 명)'}
+function setMode(){var t=$('md').value==='t';$('db').style.display=t?'':'none';$('tnr').style.display=t?'':'none';$('df').style.display=t?'':'none';$('rb').style.display=t?'':'none';$('la').textContent=t?'A조 (한 줄에 한 명)':'참가자 (한 줄에 한 명)'}
 $('md').onchange=function(){if($('md').value==='i'){$('ta').value=lines($('ta').value).concat(lines($('tb').value),lines($('tf').value)).join('\n');$('tb').value='';$('tf').value=''}else{rsplit()}setMode()};
 if(ST&&ST.mode)$('md').value=ST.mode;
 setMode();
@@ -221,7 +225,8 @@ function parseP(v){
 }
 function wtx(ws){return (ws||[]).map(function(w){return w[0]===0?'~'+hm(w[1]):(w[1]>=1440?hm(w[0]):hm(w[0])+'-'+hm(w[1]))}).join(' ')}
 function wAt(i,r){var w=(ST.win&&ST.win[i])||((ST.arr&&ST.arr[i])?[[ST.arr[i],1440]]:[]);return !w.length||w.some(function(x){return r.t>=x[0]&&(r.e||r.t+ST.mn)<=x[1]})}
-function fillT(){var nA=ST.A.length,nB=(ST.B||[]).length,W=ST.win||(ST.arr||[]).map(function(x){return x?[[x,1440]]:[]});function ln(n,i){var t=wtx(W[i]);return n+(t?' '+t:'')}$('ta').value=ST.A.map(function(n,i){return ln(n,i)}).join('\n');$('tb').value=(ST.B||[]).map(function(n,i){return ln(n,nA+i)}).join('\n');$('tf').value=(ST.F||[]).map(function(n,i){return ln(n,nA+nB+i)}).join('\n')}
+function setRk(){if(ST){ST.rk=$('rk').value;save();stand()}}
+function fillT(){if($('rk'))$('rk').value=ST.rk||'rate';$('bn').value=ST.name||'';$('tna').value=(ST.tn&&ST.tn[0])||'';$('tnb').value=(ST.tn&&ST.tn[1])||'';var nA=ST.A.length,nB=(ST.B||[]).length,W=ST.win||(ST.arr||[]).map(function(x){return x?[[x,1440]]:[]});function ln(n,i){var t=wtx(W[i]);return n+(t?' '+t:'')}$('ta').value=ST.A.map(function(n,i){return ln(n,i)}).join('\n');$('tb').value=(ST.B||[]).map(function(n,i){return ln(n,nA+i)}).join('\n');$('tf').value=(ST.F||[]).map(function(n,i){return ln(n,nA+nB+i)}).join('\n');showT()}
 function hasScores(){return !!(ST&&ST.sc&&Object.keys(ST.sc).some(function(g){return (ST.sc[g]||[]).some(function(v){return v!==''&&v!=null})}))}
 function updGen(){var h=hasScores();$('gb').disabled=h;$('gb').style.opacity=h?.5:1;$('gl').textContent=h?'점수가 입력돼 있어서 새로 만들 수 없어요. 입력한 점수를 모두 지우면 만들 수 있어요.':''}
 function newId(){var d=new Date(),p=function(n){return ('0'+n).slice(-2)};return d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+'-'+p(d.getHours())+p(d.getMinutes())}
@@ -251,12 +256,12 @@ function gen(){
   if(bv>0)note+=' 코트를 빈틈없이 채우는 걸 우선해서, 일부 선수는 3라운드 연속으로 치게 돼요.';
   if(!ok)note+=' 종료 시각 안에서 배정할 수 있는 '+tot+'게임만 배정했어요.';
   if(tot<Math.floor(G*N/4))note+=' 1인당 최소 '+G+'게임에는 못 미쳐요.';
-  ST={mode:md,hf:newId()+'__'+safeN(MT.t)+'.json',A:A,B:B,F:F,win:arr,mn:mn,note:note,R:slots.filter(function(s){return s.g.length}).map(function(s){return{t:s.t,e:s.e,g:s.g}}),sc:{}};
+  ST={mode:md,rk:$('rk').value,name:$('bn').value.trim(),tn:[$('tna').value.trim(),$('tnb').value.trim()],hf:newId()+'__'+safeN(MT.t)+'.json',A:A,B:B,F:F,win:arr,mn:mn,note:note,R:slots.filter(function(s){return s.g.length}).map(function(s){return{t:s.t,e:s.e,g:s.g}}),sc:{}};
   save();render();updGen();
 }
 function side(t,ids,g,s,v){
   var nm=ST.A.concat(ST.B,ST.F||[]);
-  return '<div class="side"><span>'+(ST.mode==='i'?'':'<b class="t'+t+'">'+t+'조</b> ')+ids.map(function(i){return esc(nm[i])}).join(' · ')+'</span><input class="sc" type="number" inputmode="numeric" min="0" value="'+esc(v)+'" oninput="setSc('+g+','+s+',this.value)"></div>';
+  return '<div class="side"><span>'+(ST.mode==='i'?'':'<b class="t'+t+'">'+esc(tnm(t))+'</b> ')+ids.map(function(i){return esc(nm[i])}).join(' · ')+'</span><input class="sc" type="number" inputmode="numeric" min="0" value="'+esc(v)+'" oninput="setSc('+g+','+s+',this.value)"></div>';
 }
 function setSc(g,s,v){if(!OWN)return;var x=ST.sc[g]||['',''];x[s]=v;ST.sc[g]=x;save();stand();updGen()}
 function render(){
@@ -286,24 +291,26 @@ function stand(){
     gm[0].forEach(function(p){var q=P[p];q.f+=x;q.a+=y;if(x>y)q.w++;else if(x<y)q.l++;else q.d++});
     gm[1].forEach(function(p){var q=P[p];q.f+=y;q.a+=x;if(y>x)q.w++;else if(y<x)q.l++;else q.d++});
   })});
-  var el=$('st'),h='',txt=MT.c+' '+MT.t+'\n';
+  var el=$('st'),h='',txt=MT.c+' '+MT.t+(ST.name?' - '+ST.name:'')+'\n';
   if(!ind){
-    var lead=!done?'아직 입력된 점수가 없어요':tw[0]===tw[1]?(tp[0]===tp[1]?'동점':(tp[0]>tp[1]?'A조 앞섬(득점)':'B조 앞섬(득점)')):(tw[0]>tw[1]?'A조 앞섬':'B조 앞섬');
-    txt+='[단체전] A조 '+tw[0]+'승 '+tp[0]+'점 vs B조 '+tw[1]+'승 '+tp[1]+'점 ('+lead+')\n\n';
-    h+='<div class="card"><b>팀 점수 (단체전)</b><div class="big"><b class="tA">A조</b> '+tw[0]+'승 '+tp[0]+'점 &nbsp;vs&nbsp; <b class="tB">B조</b> '+tw[1]+'승 '+tp[1]+'점'+(tw[2]?' · 무 '+tw[2]:'')+'</div><div class="rest">'+lead+(done?' · 입력된 '+done+'게임 기준':'')+'</div></div>';
+    var ta=tw[0]*2+tw[2],tb=tw[1]*2+tw[2],na=tnm('A'),nb=tnm('B');
+    var lead=!done?'아직 입력된 점수가 없어요':ta===tb?(tp[0]===tp[1]?'동점':(tp[0]>tp[1]?na+' 앞섬(게임 득점)':nb+' 앞섬(게임 득점)')):(ta>tb?na+' 앞섬':nb+' 앞섬');
+    txt+='[팀 전적] '+na+' '+ta+'점('+tw[0]+'승 '+tw[2]+'무 '+tw[1]+'패) vs '+nb+' '+tb+'점('+tw[1]+'승 '+tw[2]+'무 '+tw[0]+'패) ('+lead+')\n\n';
+    h+='<div class="card"><b>팀 전적 (승점: 승 2·무 1)</b><div class="big"><b class="tA">'+esc(na)+'</b> '+ta+'점 <span class="rest">('+tw[0]+'승 '+tw[2]+'무 '+tw[1]+'패)</span><br><b class="tB">'+esc(nb)+'</b> '+tb+'점 <span class="rest">('+tw[1]+'승 '+tw[2]+'무 '+tw[0]+'패)</span></div><div class="rest">게임 득점 '+esc(na)+' '+tp[0]+' : '+esc(nb)+' '+tp[1]+' · '+esc(lead)+(done?' · 입력된 '+done+'게임 기준':'')+'</div></div>';
   }
-  var PT=function(p){return p.w*2+p.d},GM=function(p){return p.w+p.l+p.d};
-  var o=nm.map(function(_,i){return i}).sort(function(a,b){var p=P[a],q=P[b];return (GM(q)>0)-(GM(p)>0)||PT(q)-PT(p)||(q.f-q.a)-(p.f-p.a)||a-b});
+  var rk=ST.rk==='pts'?'pts':'rate',GM=function(p){return p.w+p.l+p.d},PT=function(p){return p.w*2+p.d};
+  var K1=function(p){return rk==='pts'?PT(p):(GM(p)?PT(p)/(2*GM(p)):0)},K2=function(p){return rk==='pts'?(p.f-p.a):(GM(p)?(p.f-p.a)/GM(p):0)};
+  var o=nm.map(function(_,i){return i}).sort(function(a,b){var p=P[a],q=P[b];return (GM(q)>0)-(GM(p)>0)||K1(q)-K1(p)||K2(q)-K2(p)||a-b});
   var RK={},pv=null;
-  o.forEach(function(i,k){var p=P[i];if(!GM(p)){RK[i]='-';return}if(pv&&PT(pv.p)===PT(p)&&(pv.p.f-pv.p.a)===(p.f-p.a)){RK[i]=pv.r}else{RK[i]=k+1}pv={p:p,r:RK[i]}});
+  o.forEach(function(i,k){var p=P[i];if(!GM(p)){RK[i]='-';return}if(pv&&K1(pv.p)===K1(p)&&K2(pv.p)===K2(p)){RK[i]=pv.r}else{RK[i]=k+1}pv={p:p,r:RK[i]}});
   txt+=done?'[개인 순위]\n':'[개인 현황]\n';
-  h+='<div class="card ov"><b>개인 현황</b><table><tr><th>순위</th><th>이름</th>'+(ind?'':'<th>조</th>')+'<th>경기</th><th>승</th><th>패</th><th>무</th><th>승점</th><th>득실</th></tr>';
+  h+='<div class="card ov"><b>개인 현황</b><table><tr><th>순위</th><th>이름</th>'+(ind?'':'<th>조</th>')+'<th>경기</th><th>승</th><th>패</th><th>무</th><th>'+(rk==='pts'?'승점':'승률')+'</th><th>득실</th></tr>';
   o.forEach(function(i,r){
-    var p=P[i],t=i<nA?'A':(i<nA+ST.B.length?'B':'F'),tl=t==='F'?'깍두기':t,d=p.f-p.a,g=p.w+p.l+p.d,rt=p.w*2+p.d;
-    h+='<tr><td>'+RK[i]+'</td><td class="n">'+esc(nm[i])+'</td>'+(ind?'':'<td class="t'+t+'">'+tl+'</td>')+'<td>'+(p.w+p.l+p.d)+'/'+p.s+'</td><td>'+p.w+'</td><td>'+p.l+'</td><td>'+p.d+'</td><td>'+rt+'</td><td>'+(d>0?'+':'')+d+'</td></tr>';
-    txt+=(RK[i]==='-'?'':RK[i]+'위 ')+nm[i]+(ind?'':'('+tl+')')+' '+(p.w+p.l+p.d)+'/'+p.s+'경기 '+p.w+'승 '+p.l+'패'+(p.d?' '+p.d+'무':'')+(g?' 승점 '+rt:'')+' 득실 '+(d>0?'+':'')+d+'\n';
+    var p=P[i],t=i<nA?'A':(i<nA+ST.B.length?'B':'F'),tl=t==='F'?'깍두기':tnm(t),d=p.f-p.a,g=p.w+p.l+p.d,rt=rk==='pts'?PT(p):(g?Math.round(PT(p)/(2*g)*100)+'%':'-');
+    h+='<tr><td>'+RK[i]+'</td><td class="n">'+esc(nm[i])+'</td>'+(ind?'':'<td class="t'+t+'">'+esc(tl)+'</td>')+'<td>'+(p.w+p.l+p.d)+'/'+p.s+'</td><td>'+p.w+'</td><td>'+p.l+'</td><td>'+p.d+'</td><td>'+rt+'</td><td>'+(d>0?'+':'')+d+'</td></tr>';
+    txt+=(RK[i]==='-'?'':RK[i]+'위 ')+nm[i]+(ind?'':'('+tl+')')+' '+(p.w+p.l+p.d)+'/'+p.s+'경기 '+p.w+'승 '+p.l+'패'+(p.d?' '+p.d+'무':'')+(g?(rk==='pts'?' 승점 ':' 승률 ')+rt:'')+' 득실 '+(d>0?'+':'')+d+'\n';
   });
-  h+='</table><div class="rest">경기는 완료/배정 게임 수예요. '+(done?'순위: 승점(승 2점, 무 1점) → 득실차 순, 모두 같으면 공동 순위':'점수가 입력되면 순위가 표시돼요.')+'</div></div>';
+  h+='</table><div class="rest">경기는 완료/배정 게임 수예요. '+(done?(rk==='pts'?'순위: 승점(승 2점, 무 1점) → 득실차 순, 모두 같으면 공동 순위':'순위: 승률(무 0.5승) → 경기당 득실차 순, 모두 같으면 공동 순위'):'점수가 입력되면 순위가 표시돼요.')+'</div></div>';
   h+='<div class="card"><label>복사용 결과 (단톡방에 붙여넣기)</label><textarea id="cp" readonly style="height:110px"></textarea><button class="s" onclick="cpy()">복사</button></div>';
   el.innerHTML=h;$('cp').value=txt;
 }
@@ -340,14 +347,21 @@ function hsList(){
   if(!c.t){gmsg('토큰을 먼저 입력해 주세요. (GitHub 연결 설정)');return}
   gmsg('목록을 불러오는 중…');
   gapi(c,'GET',null,'history').then(function(r){return r.status===404?[]:(r.ok?r.json():Promise.reject(r.status))}).then(function(a){
-    a=a.filter(function(f){return /\.json$/.test(f.name)}).sort(function(x,y){return x.name<y.name?1:-1});
+    a=a.filter(function(f){return /\.json$/.test(f.name)}).sort(function(x,y){return x.name<y.name?1:-1}).slice(0,30);
     if(!a.length){$('hl').innerHTML='';gmsg('저장된 과거 대진표가 없어요.');return}
-    var h='<select id="hs" style="width:100%;padding:8px;border:1px solid var(--ln);border-radius:8px;background:var(--bg);color:var(--tx);font-size:1rem">'+a.map(function(f){
-      var m=f.name.match(/^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})__(.*)\.json$/);
-      var lb=m?(m[1]+'-'+m[2]+'-'+m[3]+' '+m[4]+':'+m[5]+' '+m[6].replace(/_/g,' ')):f.name;
-      return '<option value="'+esc(f.name)+'">'+esc(lb)+'</option>';
-    }).join('')+'</select><button class="s" onclick="hsLoad()">선택한 대진표 불러오기</button>';
-    $('hl').innerHTML=h;gmsg('불러올 대진표를 선택하세요.');
+    return Promise.all(a.map(function(f){
+      return gapi(c,'GET',null,'history/'+encodeURIComponent(f.name)).then(function(r){return r.ok?r.json():null}).then(function(j){
+        try{var d=JSON.parse(ub64(j.content));f.nm=(d.st&&d.st.name)||'';f.tt=(d.meta&&d.meta.t)||''}catch(e){}
+        return f;
+      }).catch(function(){return f});
+    })).then(function(a2){
+      var h='<select id="hs" style="width:100%;padding:8px;border:1px solid var(--ln);border-radius:8px;background:var(--bg);color:var(--tx);font-size:1rem">'+a2.map(function(f){
+        var m=f.name.match(/^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})__(.*)\.json$/);
+        var lb=m?(m[1]+'-'+m[2]+'-'+m[3]+' '+m[4]+':'+m[5]+' '+(f.tt||m[6].replace(/_/g,' '))+(f.nm?' · '+f.nm:'')):f.name;
+        return '<option value="'+esc(f.name)+'">'+esc(lb)+'</option>';
+      }).join('')+'</select><button class="s" onclick="hsLoad()">선택한 대진표 불러오기</button>';
+      $('hl').innerHTML=h;gmsg('불러올 대진표를 선택하세요.');
+    });
   }).catch(function(e){gmsg('목록을 불러오지 못했어요 ('+e+'). 토큰, 계정명, 저장소 이름, 권한을 확인해 주세요.')});
 }
 function hsLoad(){
