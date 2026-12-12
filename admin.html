@@ -52,6 +52,7 @@ td.n{text-align:left}
 <div><label id="la">A조 (한 줄에 한 명)</label><textarea id="ta"></textarea></div>
 <div id="db"><label>B조 (한 줄에 한 명)</label><textarea id="tb"></textarea></div>
 </div>
+<div id="df"><label>깍두기 (A조·B조 어느 쪽에도 들어가요)</label><textarea id="tf" style="height:60px"></textarea></div>
 <button class="s" id="rb" onclick="rsplit()">전체 랜덤 조편성</button>
 <label>시간대별 코트 수 (한 줄에 하나: 시작-끝 코트수)</label>
 <textarea id="blk" style="height:70px">15:00-17:00 2
@@ -60,6 +61,7 @@ td.n{text-align:left}
 <div><label>1인당 최소 게임 수 (코트가 남으면 더 쳐요)</label><input id="gp" type="number" min="1" max="10" value="4"></div>
 <div><label>게임당 시간(분)</label><input id="mn" type="number" min="10" max="120" value="30"></div>
 </div>
+<div class="row"><div><label>첫 경기 전 워밍업(분)</label><input id="wu" type="number" min="0" max="60" value="10"></div><div></div></div>
 <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input id="s3" type="checkbox" style="width:auto" checked>3라운드 연속 게임 금지 (인원이 적으면 코트가 비어요)</label>
 <button id="gb" onclick="gen()">대진표 만들기</button>
 <div class="rest" id="gl"></div>
@@ -86,8 +88,8 @@ function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()
 function k(a,b){return a<b?a+'-'+b:b+'-'+a}
 if(ST){fillT()}
 else{$('ta').value=[1,2,3,4,5,6,7,8].map(function(i){return '회원'+i}).join('\n');$('tb').value=[9,10,11,12,13,14,15].map(function(i){return '회원'+i}).join('\n')}
-function setMode(){var t=$('md').value==='t';$('db').style.display=t?'':'none';$('rb').style.display=t?'':'none';$('la').textContent=t?'A조 (한 줄에 한 명)':'참가자 (한 줄에 한 명)'}
-$('md').onchange=function(){if($('md').value==='i'){$('ta').value=lines($('ta').value).concat(lines($('tb').value)).join('\n');$('tb').value=''}else{rsplit()}setMode()};
+function setMode(){var t=$('md').value==='t';$('db').style.display=t?'':'none';$('df').style.display=t?'':'none';$('rb').style.display=t?'':'none';$('la').textContent=t?'A조 (한 줄에 한 명)':'참가자 (한 줄에 한 명)'}
+$('md').onchange=function(){if($('md').value==='i'){$('ta').value=lines($('ta').value).concat(lines($('tb').value),lines($('tf').value)).join('\n');$('tb').value='';$('tf').value=''}else{rsplit()}setMode()};
 if(ST&&ST.mode)$('md').value=ST.mode;
 setMode();
 function rsplit(){
@@ -152,17 +154,23 @@ function buildI(n,T){
   return best;
 }
 function fr(ids,used){return ids.filter(function(p){return !used[p]})}
-function planR(md,nA,nB,slots,T,arr,strict,av){
-  var n=nA+nB,cnt=Array(n).fill(0),pt={},op={},out=[],left=T,cost=0,st=Array(nA+nB).fill(0),viol=0,gap=0,idA=[],idB=[],all=[],i;
-  for(i=0;i<nA;i++)idA.push(i);for(i=0;i<nB;i++)idB.push(nA+i);for(i=0;i<n;i++)all.push(i);
+function planR(md,nA,nB,slots,T,arr,strict,av,nF){
+  nF=nF||0;
+  var n=nA+nB+nF,cnt=Array(n).fill(0),pt={},op={},out=[],left=T,cost=0,st=Array(n).fill(0),viol=0,gap=0,idA=[],idB=[],idF=[],all=[],i;
+  for(i=0;i<nA;i++)idA.push(i);for(i=0;i<nB;i++)idB.push(nA+i);for(i=0;i<nF;i++)idF.push(nA+nB+i);for(i=0;i<n;i++)all.push(i);
   slots.forEach(function(s){
     var used={},gs=[],pl={};
     for(var q=0;q<n;q++){if(!okAt(arr[q],s))used[q]=1;if(strict&&st[q]>=2)used[q]=1}
     for(var c=0;c<s.c&&left>0;c++){
       var cands=[];
       if(md==='t'){
-        var PA=pairsOf(fr(idA,used),cnt),PB=pairsOf(fr(idB,used),cnt);
+        var fA=fr(idA,used),fB=fr(idB,used),fF=fr(idF,used),PA=pairsOf(fA,cnt),PB=pairsOf(fB,cnt);
         PA.forEach(function(a){PB.forEach(function(b){cands.push([a,b])})});
+        fF.forEach(function(f){
+          var lo=function(L){return L.slice().sort(function(x,y){return cnt[x]-cnt[y]}).slice(0,3)};
+          lo(fA).forEach(function(x){PB.forEach(function(b){cands.push([[x,f],b])})});
+          lo(fB).forEach(function(y){PA.forEach(function(a){cands.push([a,[y,f]])})});
+        });
       }else{
         var f=shuffle(fr(all,used)).sort(function(a,b){return cnt[a]-cnt[b]});
         if(f.length>=4){
@@ -178,7 +186,7 @@ function planR(md,nA,nB,slots,T,arr,strict,av){
       cands.forEach(function(cd){
         var a=cd[0],b=cd[1],v=(pt[k(a[0],a[1])]||0)*10+(pt[k(b[0],b[1])]||0)*10+Math.random();
         a.forEach(function(x){b.forEach(function(y){v+=op[k(x,y)]||0})});
-        a.concat(b).forEach(function(p){if(av&&st[p]>=2)v+=20});
+        a.concat(b).forEach(function(p){if(av&&st[p]>=2)v+=20;if(nF)v+=4*cnt[p]});
         if(v<bk){bk=v;bs=cd}
       });
       if(!bs)break;
@@ -212,50 +220,50 @@ function parseP(v){
   return{n:nm,a:wn};
 }
 function wtx(ws){return (ws||[]).map(function(w){return w[0]===0?'~'+hm(w[1]):(w[1]>=1440?hm(w[0]):hm(w[0])+'-'+hm(w[1]))}).join(' ')}
-function wAt(i,r){var w=(ST.win&&ST.win[i])||((ST.arr&&ST.arr[i])?[[ST.arr[i],1440]]:[]);return !w.length||w.some(function(x){return r.t>=x[0]&&r.t+ST.mn<=x[1]})}
-function fillT(){var nA=ST.A.length,W=ST.win||(ST.arr||[]).map(function(x){return x?[[x,1440]]:[]});function ln(n,i){var t=wtx(W[i]);return n+(t?' '+t:'')}$('ta').value=ST.A.map(function(n,i){return ln(n,i)}).join('\n');$('tb').value=(ST.B||[]).map(function(n,i){return ln(n,nA+i)}).join('\n')}
+function wAt(i,r){var w=(ST.win&&ST.win[i])||((ST.arr&&ST.arr[i])?[[ST.arr[i],1440]]:[]);return !w.length||w.some(function(x){return r.t>=x[0]&&(r.e||r.t+ST.mn)<=x[1]})}
+function fillT(){var nA=ST.A.length,nB=(ST.B||[]).length,W=ST.win||(ST.arr||[]).map(function(x){return x?[[x,1440]]:[]});function ln(n,i){var t=wtx(W[i]);return n+(t?' '+t:'')}$('ta').value=ST.A.map(function(n,i){return ln(n,i)}).join('\n');$('tb').value=(ST.B||[]).map(function(n,i){return ln(n,nA+i)}).join('\n');$('tf').value=(ST.F||[]).map(function(n,i){return ln(n,nA+nB+i)}).join('\n')}
 function hasScores(){return !!(ST&&ST.sc&&Object.keys(ST.sc).some(function(g){return (ST.sc[g]||[]).some(function(v){return v!==''&&v!=null})}))}
 function updGen(){var h=hasScores();$('gb').disabled=h;$('gb').style.opacity=h?.5:1;$('gl').textContent=h?'점수가 입력돼 있어서 새로 만들 수 없어요. 입력한 점수를 모두 지우면 만들 수 있어요.':''}
 function newId(){var d=new Date(),p=function(n){return ('0'+n).slice(-2)};return d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+'-'+p(d.getHours())+p(d.getMinutes())}
 function safeN(x){return String(x||'대회').replace(/[^0-9A-Za-z가-힣]+/g,'_').slice(0,40)}
 function gen(){
   if(hasScores()){updGen();return}
-  var md=$('md').value,PA=parseP($('ta').value),PB=md==='t'?parseP($('tb').value):{n:[],a:[]},A=PA.n,B=PB.n,arr=PA.a.concat(PB.a),nA=A.length,nB=B.length,N=nA+nB;
-  if(md==='t'&&(nA<2||nB<2)){$('out').innerHTML='<div class="card">각 조에 최소 2명이 필요해요.</div>';return}
+  var md=$('md').value,PA=parseP($('ta').value),PB=md==='t'?parseP($('tb').value):{n:[],a:[]},PF=md==='t'?parseP($('tf').value):{n:[],a:[]},A=PA.n,B=PB.n,F=PF.n,arr=PA.a.concat(PB.a,PF.a),nA=A.length,nB=B.length,nF=F.length,N=nA+nB+nF;
+  if(md==='t'&&(nA+nF<2||nB+nF<2||N<4)){$('out').innerHTML='<div class="card">각 조에 최소 2명(깍두기 포함), 전체 4명 이상이 필요해요.</div>';return}
   if(md==='i'&&N<4){$('out').innerHTML='<div class="card">참가자는 최소 4명이 필요해요.</div>';return}
-  var G=+$('gp').value||4,mn=+$('mn').value||30,slots=[],lim=md==='t'?Math.floor(Math.min(nA,nB)/2):Math.floor(N/4);
+  var G=+$('gp').value||4,mn=+$('mn').value||30,slots=[],lim=md==='t'?Math.min(Math.floor((nA+nF)/2),Math.floor((nB+nF)/2),Math.floor(N/4)):Math.floor(N/4);
+  var wu=Math.max(0,+$('wu').value||0),bl=[],minS=1e9;
   $('blk').value.split('\n').forEach(function(l){
     var m=l.match(/(\d{1,2}):(\d{2})\s*[-~]\s*(\d{1,2}):(\d{2})\s+(\d+)/);if(!m)return;
-    var s=+m[1]*60+ +m[2],e=+m[3]*60+ +m[4],c=Math.min(+m[5],lim);
-    for(var t=s;t+mn<=e;t+=mn)slots.push({t:t,e:t+mn,c:c,g:[],u:{}});
+    var s0=+m[1]*60+ +m[2],e0=+m[3]*60+ +m[4];bl.push([s0,e0,Math.min(+m[5],lim)]);if(s0<minS)minS=s0;
   });
-  var cap=slots.reduce(function(a,s){return a+s.c},0),note='';
+  bl.sort(function(x,y){return x[0]-y[0]});
+  bl.forEach(function(b0){
+    var s=b0[0]+(b0[0]===minS?wu:0),e=b0[1],c=b0[2];
+    for(var t=s;t+10<=e;t+=mn)slots.push({t:t,e:Math.min(t+mn,e),c:c,g:[],u:{}});
+  });
+  var cap=slots.reduce(function(a,s){return a+s.c},0),note=wu&&bl.length?'첫 경기 전 워밍업 '+wu+'분('+hm(minS)+'~'+hm(minS+wu)+')을 두었어요.':'';
   if(!cap){$('out').innerHTML='<div class="card">코트 시간을 확인해 주세요. 예: 15:00-17:00 2</div>';return}
   if(!confirm('대진표를 새로 만들까요?'+(ST?'\n지금 화면의 대진표는 새 대진표로 바뀌어요. GitHub에 저장하지 않았다면 사라져요.':'')))return;
-  var T=Math.max(Math.floor(G*N/4),cap),best=null,bn=-1,bc=1e9,bv=1e9,bg=1e9,bs=1e9,ok=false,av=$('s3').checked,lastS=slots[slots.length-1],origEnd=lastS.e;
-  for(var ex=0;ex<=10&&!ok;ex++){
-    if(ex>0)slots.push({t:lastS.t+mn*ex,e:lastS.t+mn*(ex+1),c:lastS.c,g:[],u:{}});
-    best=null;bn=-1;bc=1e9;bv=1e9;bg=1e9;bs=1e9;
-    for(var at=0;at<200;at++){var pl=planR(md,nA,nB,slots,T,arr,av,av),vv=av?pl.viol:0;if(pl.n>bn||(pl.n===bn&&(pl.gap<bg||(pl.gap===bg&&(vv<bv||(vv===bv&&(pl.sp<bs||(pl.sp===bs&&pl.cost<bc)))))))){bn=pl.n;bg=pl.gap;bv=vv;bs=pl.sp;bc=pl.cost;best=pl.games}}
-    ok=bn===T;
-  }
-  var tot=0,usedEnd=0;slots.forEach(function(s,si){s.g=best[si]||[];tot+=s.g.length;if(s.g.length&&s.e>usedEnd)usedEnd=s.e});ok=tot===T;
-  if(usedEnd>origEnd)note+=' 모든 게임을 배정하려고 종료 시각('+hm(origEnd)+')을 넘겨 '+hm(usedEnd)+'까지 진행해요.';
+  var T=Math.max(Math.floor(G*N/4),cap),best=null,bn=-1,bc=1e9,bv=1e9,bg=1e9,bs=1e9,av=$('s3').checked;
+  for(var at=0;at<200;at++){var pl=planR(md,nA,nB,slots,T,arr,av,av,nF),vv=av?pl.viol:0;if(pl.n>bn||(pl.n===bn&&(pl.gap<bg||(pl.gap===bg&&(vv<bv||(vv===bv&&(pl.sp<bs||(pl.sp===bs&&pl.cost<bc)))))))){bn=pl.n;bg=pl.gap;bv=vv;bs=pl.sp;bc=pl.cost;best=pl.games}}
+  var tot=0;slots.forEach(function(s,si){s.g=best[si]||[];tot+=s.g.length});var ok=tot===T;
   if(bv>0)note+=' 코트를 빈틈없이 채우는 걸 우선해서, 일부 선수는 3라운드 연속으로 치게 돼요.';
-  if(!ok)note+=' 참가 가능 시간 때문에 '+T+'게임 중 '+tot+'게임만 배정했어요.';
-  ST={mode:md,hf:newId()+'__'+safeN(MT.t)+'.json',A:A,B:B,win:arr,mn:mn,note:note,R:slots.filter(function(s){return s.g.length}).map(function(s){return{t:s.t,g:s.g}}),sc:{}};
+  if(!ok)note+=' 종료 시각 안에서 배정할 수 있는 '+tot+'게임만 배정했어요.';
+  if(tot<Math.floor(G*N/4))note+=' 1인당 최소 '+G+'게임에는 못 미쳐요.';
+  ST={mode:md,hf:newId()+'__'+safeN(MT.t)+'.json',A:A,B:B,F:F,win:arr,mn:mn,note:note,R:slots.filter(function(s){return s.g.length}).map(function(s){return{t:s.t,e:s.e,g:s.g}}),sc:{}};
   save();render();updGen();
 }
 function side(t,ids,g,s,v){
-  var nm=ST.A.concat(ST.B);
+  var nm=ST.A.concat(ST.B,ST.F||[]);
   return '<div class="side"><span>'+(ST.mode==='i'?'':'<b class="t'+t+'">'+t+'조</b> ')+ids.map(function(i){return esc(nm[i])}).join(' · ')+'</span><input class="sc" type="number" inputmode="numeric" min="0" value="'+esc(v)+'" oninput="setSc('+g+','+s+',this.value)"></div>';
 }
 function setSc(g,s,v){if(!OWN)return;var x=ST.sc[g]||['',''];x[s]=v;ST.sc[g]=x;save();stand();updGen()}
 function render(){
   if(!ST)return;
-  var nm=ST.A.concat(ST.B),gi=0,h='<div id="st"></div><div class="card"><b>대진표</b> <span class="rest">게임 점수를 입력하면 결과가 자동 계산돼요</span>'+(ST.note?'<div class="rest">'+esc(ST.note)+'</div>':'');
+  var nm=ST.A.concat(ST.B,ST.F||[]),gi=0,h='<div id="st"></div><div class="card"><b>대진표</b> <span class="rest">게임 점수를 입력하면 결과가 자동 계산돼요</span>'+(ST.note?'<div class="rest">'+esc(ST.note)+'</div>':'');
   ST.R.forEach(function(r,ri){
-    h+='<div class="rd">'+hm(r.t)+'~'+hm(r.t+ST.mn)+' (라운드 '+(ri+1)+')</div>';
+    h+='<div class="rd">'+hm(r.t)+'~'+hm(r.e||r.t+ST.mn)+' (라운드 '+(ri+1)+')</div>';
     var used={};
     r.g.forEach(function(gm,ci){
       var sc=ST.sc[gi]||['',''];
@@ -269,7 +277,7 @@ function render(){
   $('out').innerHTML=h+'</div>';stand();updGen();
 }
 function stand(){
-  var nm=ST.A.concat(ST.B),nA=ST.A.length,ind=ST.mode==='i',P=nm.map(function(){return{w:0,l:0,d:0,f:0,a:0,s:0}}),tw=[0,0,0],tp=[0,0],done=0,gi=0;
+  var nm=ST.A.concat(ST.B,ST.F||[]),nA=ST.A.length,ind=ST.mode==='i',P=nm.map(function(){return{w:0,l:0,d:0,f:0,a:0,s:0}}),tw=[0,0,0],tp=[0,0],done=0,gi=0;
   ST.R.forEach(function(r){r.g.forEach(function(gm){
     gm[0].concat(gm[1]).forEach(function(p){P[p].s++});
     var sc=ST.sc[gi++];if(!sc||sc[0]===''||sc[1]==='')return;
@@ -288,9 +296,9 @@ function stand(){
   txt+=done?'[개인 순위]\n':'[개인 현황]\n';
   h+='<div class="card ov"><b>개인 현황</b><table><tr><th>순위</th><th>이름</th>'+(ind?'':'<th>조</th>')+'<th>경기</th><th>승</th><th>패</th><th>무</th><th>득실</th></tr>';
   o.forEach(function(i,r){
-    var p=P[i],t=i<nA?'A':'B',d=p.f-p.a;
-    h+='<tr><td>'+(done?r+1:'-')+'</td><td class="n">'+esc(nm[i])+'</td>'+(ind?'':'<td class="t'+t+'">'+t+'</td>')+'<td>'+(p.w+p.l+p.d)+'/'+p.s+'</td><td>'+p.w+'</td><td>'+p.l+'</td><td>'+p.d+'</td><td>'+(d>0?'+':'')+d+'</td></tr>';
-    txt+=(done?(r+1)+'위 ':'')+nm[i]+(ind?'':'('+t+')')+' '+(p.w+p.l+p.d)+'/'+p.s+'경기 '+p.w+'승 '+p.l+'패'+(p.d?' '+p.d+'무':'')+' 득실 '+(d>0?'+':'')+d+'\n';
+    var p=P[i],t=i<nA?'A':(i<nA+ST.B.length?'B':'F'),tl=t==='F'?'깍두기':t,d=p.f-p.a;
+    h+='<tr><td>'+(done?r+1:'-')+'</td><td class="n">'+esc(nm[i])+'</td>'+(ind?'':'<td class="t'+t+'">'+tl+'</td>')+'<td>'+(p.w+p.l+p.d)+'/'+p.s+'</td><td>'+p.w+'</td><td>'+p.l+'</td><td>'+p.d+'</td><td>'+(d>0?'+':'')+d+'</td></tr>';
+    txt+=(done?(r+1)+'위 ':'')+nm[i]+(ind?'':'('+tl+')')+' '+(p.w+p.l+p.d)+'/'+p.s+'경기 '+p.w+'승 '+p.l+'패'+(p.d?' '+p.d+'무':'')+' 득실 '+(d>0?'+':'')+d+'\n';
   });
   h+='</table><div class="rest">경기는 완료/배정 게임 수예요. '+(done?'순위: 승수 → 득실차 → 득점 순':'점수가 입력되면 순위가 표시돼요.')+'</div></div>';
   h+='<div class="card"><label>복사용 결과 (단톡방에 붙여넣기)</label><textarea id="cp" readonly style="height:110px"></textarea><button class="s" onclick="cpy()">복사</button></div>';
