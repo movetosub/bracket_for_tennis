@@ -29,6 +29,7 @@ button.s{background:var(--bg);color:var(--tx);border:1px solid var(--ln)}
 .ov{overflow-x:auto}table{border-collapse:collapse;font-size:.9rem;width:100%}td,th{padding:5px 6px;border-bottom:1px solid var(--ln);text-align:center;white-space:nowrap}
 td.n{text-align:left}
 .big{font-size:1.05rem;margin-bottom:6px}
+.pn{border-bottom:1px dashed var(--sub);cursor:pointer}
 .ro main>.card{display:none}.ro .sc{pointer-events:none;background:transparent}
 </style>
 </head>
@@ -42,7 +43,7 @@ td.n{text-align:left}
 <label>토큰 (이 기기에만 저장돼요)</label><input id="gt" type="password" autocomplete="off">
 <div class="row"><div><label>계정명</label><input id="go" value="movetosub"></div><div><label>저장소</label><input id="gr" value="bracket_for_tennis"></div></div>
 </details>
-<button onclick="ghSave()">GitHub에 저장</button><button class="s" onclick="ghLoad()">GitHub에서 불러오기</button><button class="s" onclick="hsList()">과거 대진표 불러오기</button><div id="hl" style="margin-top:8px"></div><div class="rest" style="margin-top:8px">화면 버전 12/12-3</div></div>
+<button onclick="ghSave()">GitHub에 저장</button><button class="s" onclick="ghLoad()">GitHub에서 불러오기</button><button class="s" onclick="hsList()">과거 대진표 불러오기</button><div id="hl" style="margin-top:8px"></div><div class="rest" style="margin-top:8px">화면 버전 12/12-4</div></div>
 <div class="card"><div class="row"><div><label>클럽명</label><input id="cn"></div><div><label>대회명</label><input id="tn"></div></div>
 <label>대진표 이름 (선택)</label><input id="bn" placeholder="예: 오후 KDK">
 <div class="row" id="tnr"><div><label>A조 이름</label><input id="tna" placeholder="A조"></div><div><label>B조 이름</label><input id="tnb" placeholder="B조"></div></div></div>
@@ -260,12 +261,24 @@ function gen(){
 }
 function side(t,ids,g,s,v){
   var nm=ST.A.concat(ST.B,ST.F||[]);
-  return '<div class="side"><span>'+(ST.mode==='i'?'':'<b class="t'+t+'">'+esc(tnm(t))+'</b> ')+ids.map(function(i){return esc(nm[i])}).join(' · ')+'</span><input class="sc" type="number" inputmode="numeric" min="0" value="'+esc(v)+'" oninput="setSc('+g+','+s+',this.value)"></div>';
+  return '<div class="side"><span>'+(ST.mode==='i'?'':'<b class="t'+t+'">'+esc(tnm(t))+'</b> ')+ids.map(function(i){return '<span class="pn" onclick="editName('+i+')">'+esc(nm[i])+'</span>'}).join(' · ')+'</span><input class="sc" type="number" inputmode="numeric" min="0" value="'+esc(v)+'" oninput="setSc('+g+','+s+',this.value)"></div>';
+}
+function editName(i){
+  if(!ST)return;
+  var nA=ST.A.length,nB=(ST.B||[]).length,nm=ST.A.concat(ST.B||[],ST.F||[]),old=nm[i];
+  var v=prompt('이름을 수정하세요',old);
+  if(v===null)return;
+  v=v.trim();
+  if(!v||v===old)return;
+  if(nm.some(function(n,j){return j!==i&&n===v})){alert('이미 같은 이름의 참가자가 있어요.');return}
+  if(!confirm('"'+old+'"을(를) "'+v+'"(으)로 바꿀까요?\n대진표와 입력된 결과에 모두 반영돼요.'))return;
+  if(i<nA)ST.A[i]=v;else if(i<nA+nB)ST.B[i-nA]=v;else ST.F[i-nA-nB]=v;
+  save();fillT();render();
 }
 function setSc(g,s,v){if(!OWN)return;var x=ST.sc[g]||['',''];x[s]=v;ST.sc[g]=x;save();stand();updGen()}
 function render(){
   if(!ST)return;
-  var nm=ST.A.concat(ST.B,ST.F||[]),gi=0,h='<div id="st"></div><div class="card"><b>대진표</b> <span class="rest">게임 점수를 입력하면 결과가 자동 계산돼요</span>'+(ST.note?'<div class="rest">'+esc(ST.note)+'</div>':'');
+  var nm=ST.A.concat(ST.B,ST.F||[]),gi=0,h='<div id="st"></div><div class="card"><b>대진표</b> <span class="rest">점수를 입력하면 결과가 자동 계산돼요 · 이름을 누르면 수정할 수 있어요</span>'+(ST.note?'<div class="rest">'+esc(ST.note)+'</div>':'');
   ST.R.forEach(function(r,ri){
     h+='<div class="rd">'+hm(r.t)+'~'+hm(r.e||r.t+ST.mn)+' (라운드 '+(ri+1)+')</div>';
     var used={};
@@ -306,7 +319,7 @@ function stand(){
   h+='<div class="card ov"><b>개인 현황</b><table><tr><th>순위</th><th>이름</th>'+(ind?'':'<th>조</th>')+'<th>경기</th><th>승</th><th>패</th><th>무</th><th>'+(rk==='pts'?'승점':'승률')+'</th><th>득실</th></tr>';
   o.forEach(function(i,r){
     var p=P[i],t=i<nA?'A':(i<nA+ST.B.length?'B':'F'),tl=t==='F'?'깍두기':tnm(t),d=p.f-p.a,g=p.w+p.l+p.d,rt=rk==='pts'?PT(p):(g?Math.round(PT(p)/(2*g)*100)+'%':'-');
-    h+='<tr><td>'+RK[i]+'</td><td class="n">'+esc(nm[i])+'</td>'+(ind?'':'<td class="t'+t+'">'+esc(tl)+'</td>')+'<td>'+(p.w+p.l+p.d)+'/'+p.s+'</td><td>'+p.w+'</td><td>'+p.l+'</td><td>'+p.d+'</td><td>'+rt+'</td><td>'+(d>0?'+':'')+d+'</td></tr>';
+    h+='<tr><td>'+RK[i]+'</td><td class="n"><span class="pn" onclick="editName('+i+')">'+esc(nm[i])+'</span></td>'+(ind?'':'<td class="t'+t+'">'+esc(tl)+'</td>')+'<td>'+(p.w+p.l+p.d)+'/'+p.s+'</td><td>'+p.w+'</td><td>'+p.l+'</td><td>'+p.d+'</td><td>'+rt+'</td><td>'+(d>0?'+':'')+d+'</td></tr>';
     txt+=(RK[i]==='-'?'':RK[i]+'위 ')+nm[i]+(ind?'':'('+tl+')')+' '+(p.w+p.l+p.d)+'/'+p.s+'경기 '+p.w+'승 '+p.l+'패'+(p.d?' '+p.d+'무':'')+(g?(rk==='pts'?' 승점 ':' 승률 ')+rt:'')+' 득실 '+(d>0?'+':'')+d+'\n';
   });
   h+='</table><div class="rest">경기는 완료/배정 게임 수예요. '+(done?(rk==='pts'?'순위: 승점(승 2점, 무 1점) → 득실차 순, 모두 같으면 공동 순위':'순위: 승률(무 0.5승) → 경기당 득실차 순, 모두 같으면 공동 순위'):'점수가 입력되면 순위가 표시돼요.')+'</div></div>';
