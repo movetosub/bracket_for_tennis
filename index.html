@@ -49,8 +49,8 @@ function draw(MT,ST){
   var P=nm.map(function(){return{w:0,l:0,d:0,f:0,a:0,s:0}}),tw=[0,0,0],tp=[0,0];
   function wAt(i,r){var w=(ST.win&&ST.win[i])||((ST.arr&&ST.arr[i])?[[ST.arr[i],1440]]:[]);return !w.length||w.some(function(x){return r.t>=x[0]&&(r.e||r.t+ST.mn)<=x[1]})}
   function tnm(t){var n=(ST&&ST.tn)||[];return (t==='A'?n[0]:n[1])||(t+'조')}
-  function side(ids,tm,v,win){
-    return '<div class="side"><span>'+(ind?'':'<b class="t'+tm+'">'+esc(tnm(tm))+'</b> ')+ids.map(function(i){return esc(nm[i])}).join(' · ')+'</span><b class="'+(win?'win':'')+'">'+esc(v)+'</b></div>';
+  function side(ids,tm,v,win,ri,ci,sd){
+    return '<div class="side"><span>'+(ind?'':'<b class="t'+tm+'">'+esc(tnm(tm))+'</b> ')+ids.map(function(i,k){return esc(nm[i])+((ST.sw&&ST.sw[ri+'-'+ci+'-'+sd+'-'+k]!==undefined)?' <span class="rest">(교체)</span>':'')}).join(' · ')+'</span><b class="'+(win?'win':'')+'">'+esc(v)+'</b></div>';
   }
   var sch='<div class="card"><b>대진표</b>';
   ST.R.forEach(function(r,ri){
@@ -66,7 +66,7 @@ function draw(MT,ST){
         gm[0].forEach(function(p){var q=P[p];q.f+=x;q.a+=y;if(x>y)q.w++;else if(x<y)q.l++;else q.d++});
         gm[1].forEach(function(p){var q=P[p];q.f+=y;q.a+=x;if(y>x)q.w++;else if(y<x)q.l++;else q.d++});
       }
-      sch+='<div class="g"><div class="ct">코트 '+(ci+1)+'</div>'+side(gm[0],'A',has?sc[0]:'-',has&&x>y)+side(gm[1],'B',has?sc[1]:'-',has&&y>x)+'</div>';
+      sch+='<div class="g"><div class="ct">코트 '+(ci+1)+'</div>'+side(gm[0],'A',has?sc[0]:'-',has&&x>y,ri,ci,0)+side(gm[1],'B',has?sc[1]:'-',has&&y>x,ri,ci,1)+'</div>';
     });
     var rs=nm.map(function(_,i){return i}).filter(function(i){return !used[i]}).map(function(i){return esc(nm[i])+(wAt(i,r)?'':'(자리 비움)')});
     if(rs.length)sch+='<div class="rest">휴식: '+rs.join(', ')+'</div>';

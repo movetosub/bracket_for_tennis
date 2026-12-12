@@ -43,7 +43,7 @@ td.n{text-align:left}
 <label>토큰 (이 기기에만 저장돼요)</label><input id="gt" type="password" autocomplete="off">
 <div class="row"><div><label>계정명</label><input id="go" value="movetosub"></div><div><label>저장소</label><input id="gr" value="bracket_for_tennis"></div></div>
 </details>
-<button onclick="ghSave()">GitHub에 저장</button><button class="s" onclick="ghLoad()">GitHub에서 불러오기</button><button class="s" onclick="hsList()">과거 대진표 불러오기</button><div id="hl" style="margin-top:8px"></div><div class="rest" style="margin-top:8px">화면 버전 12/12-4</div></div>
+<button onclick="ghSave()">GitHub에 저장</button><button class="s" onclick="ghLoad()">GitHub에서 불러오기</button><button class="s" onclick="hsList()">과거 대진표 불러오기</button><div id="hl" style="margin-top:8px"></div><div class="rest" style="margin-top:8px">화면 버전 12/12-5</div></div>
 <div class="card"><div class="row"><div><label>클럽명</label><input id="cn"></div><div><label>대회명</label><input id="tn"></div></div>
 <label>대진표 이름 (선택)</label><input id="bn" placeholder="예: 오후 KDK">
 <div class="row" id="tnr"><div><label>A조 이름</label><input id="tna" placeholder="A조"></div><div><label>B조 이름</label><input id="tnb" placeholder="B조"></div></div></div>
@@ -259,9 +259,34 @@ function gen(){
   ST={mode:md,rk:$('rk').value,name:$('bn').value.trim(),tn:[$('tna').value.trim(),$('tnb').value.trim()],hf:newId()+'__'+safeN(MT.t)+'.json',A:A,B:B,F:F,win:arr,mn:mn,note:note,R:slots.filter(function(s){return s.g.length}).map(function(s){return{t:s.t,e:s.e,g:s.g}}),sc:{}};
   save();render();updGen();
 }
-function side(t,ids,g,s,v){
+function side(t,ids,g,s,v,ri,ci){
   var nm=ST.A.concat(ST.B,ST.F||[]);
-  return '<div class="side"><span>'+(ST.mode==='i'?'':'<b class="t'+t+'">'+esc(tnm(t))+'</b> ')+ids.map(function(i){return '<span class="pn" onclick="editName('+i+')">'+esc(nm[i])+'</span>'}).join(' · ')+'</span><input class="sc" type="number" inputmode="numeric" min="0" value="'+esc(v)+'" oninput="setSc('+g+','+s+',this.value)"></div>';
+  return '<div class="side"><span>'+(ST.mode==='i'?'':'<b class="t'+t+'">'+esc(tnm(t))+'</b> ')+ids.map(function(i,k){return '<span class="pn" onclick="pick('+ri+','+ci+','+s+','+k+')">'+esc(nm[i])+'</span>'+((ST.sw&&ST.sw[ri+'-'+ci+'-'+s+'-'+k]!==undefined)?' <span class="rest">(교체)</span>':'')}).join(' · ')+'</span><input class="sc" type="number" inputmode="numeric" min="0" value="'+esc(v)+'" oninput="setSc('+g+','+s+',this.value)"></div>';
+}
+var PK=null;
+function pick(ri,ci,s,k){PK=(PK&&PK.ri===ri&&PK.ci===ci&&PK.s===s&&PK.k===k)?null:{ri:ri,ci:ci,s:s,k:k};render()}
+function pkHtml(){
+  var r=ST.R[PK.ri],gm=r.g[PK.ci],cur=gm[PK.s][PK.k],nm=ST.A.concat(ST.B,ST.F||[]),nA=ST.A.length,nB=(ST.B||[]).length,key=PK.ri+'-'+PK.ci+'-'+PK.s+'-'+PK.k,used={},opts=[];
+  r.g.forEach(function(g){g[0].concat(g[1]).forEach(function(p){used[p]=1})});
+  if(ST.sw&&ST.sw[key]!==undefined&&!used[ST.sw[key]])opts.push('<option value="o">원래대로 ('+esc(nm[ST.sw[key]])+')</option>');
+  nm.forEach(function(_,i){
+    if(used[i])return;
+    if(ST.mode==='t'){if(PK.s===0&&i>=nA&&i<nA+nB)return;if(PK.s===1&&i<nA)return}
+    opts.push('<option value="'+i+'">'+esc(nm[i])+(wAt(i,r)?'':' (자리 비움)')+'</option>');
+  });
+  var h='<div class="rest" style="margin-top:6px"><b>'+esc(nm[cur])+'</b> 대신 이 경기에 넣을 사람 (이 라운드에 쉬는 사람)</div>';
+  if(!opts.length)return h+'<div class="rest">이 라운드에 쉬는 사람이 없어요.</div><button class="s" onclick="pick('+PK.ri+','+PK.ci+','+PK.s+','+PK.k+')">닫기</button>';
+  return h+'<select id="pksel" style="width:100%;padding:8px;border:1px solid var(--ln);border-radius:8px;background:var(--bg);color:var(--tx);font-size:1rem">'+opts.join('')+'</select><button onclick="doSwap()">교체</button><button class="s" onclick="pick('+PK.ri+','+PK.ci+','+PK.s+','+PK.k+')">취소</button>';
+}
+function doSwap(){
+  if(!PK||!ST)return;
+  var r=ST.R[PK.ri],gm=r&&r.g[PK.ci];if(!gm){PK=null;render();return}
+  var nm=ST.A.concat(ST.B,ST.F||[]),cur=gm[PK.s][PK.k],key=PK.ri+'-'+PK.ci+'-'+PK.s+'-'+PK.k,v=$('pksel').value,to,restore=false;
+  if(v==='o'){to=ST.sw[key];restore=true}else to=+v;
+  if(!confirm((restore?'원래 선수로 되돌릴까요?\n':'')+'"'+nm[cur]+'" 대신 "'+nm[to]+'"을(를) 이 경기에 넣을까요?\n이 경기의 점수와 결과는 "'+nm[to]+'"에게 반영돼요.'))return;
+  if(!ST.sw)ST.sw={};
+  if(restore)delete ST.sw[key];else if(ST.sw[key]===undefined)ST.sw[key]=cur;
+  gm[PK.s][PK.k]=to;PK=null;save();render();
 }
 function editName(i){
   if(!ST)return;
@@ -278,14 +303,15 @@ function editName(i){
 function setSc(g,s,v){if(!OWN)return;var x=ST.sc[g]||['',''];x[s]=v;ST.sc[g]=x;save();stand();updGen()}
 function render(){
   if(!ST)return;
-  var nm=ST.A.concat(ST.B,ST.F||[]),gi=0,h='<div id="st"></div><div class="card"><b>대진표</b> <span class="rest">점수를 입력하면 결과가 자동 계산돼요 · 이름을 누르면 수정할 수 있어요</span>'+(ST.note?'<div class="rest">'+esc(ST.note)+'</div>':'');
+  if(PK&&!(ST.R[PK.ri]&&ST.R[PK.ri].g[PK.ci]))PK=null;
+  var nm=ST.A.concat(ST.B,ST.F||[]),gi=0,h='<div id="st"></div><div class="card"><b>대진표</b> <span class="rest">점수를 입력하면 결과가 자동 계산돼요 · 이름을 누르면 쉬는 사람으로 교체할 수 있어요(순위표의 이름을 누르면 이름 수정)</span>'+(ST.note?'<div class="rest">'+esc(ST.note)+'</div>':'');
   ST.R.forEach(function(r,ri){
     h+='<div class="rd">'+hm(r.t)+'~'+hm(r.e||r.t+ST.mn)+' (라운드 '+(ri+1)+')</div>';
     var used={};
     r.g.forEach(function(gm,ci){
       var sc=ST.sc[gi]||['',''];
       gm[0].concat(gm[1]).forEach(function(p){used[p]=1});
-      h+='<div class="g"><div class="ct">코트 '+(ci+1)+'</div>'+side('A',gm[0],gi,0,sc[0])+side('B',gm[1],gi,1,sc[1])+'</div>';
+      h+='<div class="g"><div class="ct">코트 '+(ci+1)+'</div>'+side('A',gm[0],gi,0,sc[0],ri,ci)+side('B',gm[1],gi,1,sc[1],ri,ci)+((PK&&PK.ri===ri&&PK.ci===ci)?pkHtml():'')+'</div>';
       gi++;
     });
     var rs=nm.map(function(_,i){return i}).filter(function(i){return !used[i]}).map(function(i){return esc(nm[i])+(wAt(i,r)?'':'(자리 비움)')});
