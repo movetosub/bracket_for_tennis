@@ -292,15 +292,18 @@ function stand(){
     txt+='[단체전] A조 '+tw[0]+'승 '+tp[0]+'점 vs B조 '+tw[1]+'승 '+tp[1]+'점 ('+lead+')\n\n';
     h+='<div class="card"><b>팀 점수 (단체전)</b><div class="big"><b class="tA">A조</b> '+tw[0]+'승 '+tp[0]+'점 &nbsp;vs&nbsp; <b class="tB">B조</b> '+tw[1]+'승 '+tp[1]+'점'+(tw[2]?' · 무 '+tw[2]:'')+'</div><div class="rest">'+lead+(done?' · 입력된 '+done+'게임 기준':'')+'</div></div>';
   }
-  var o=nm.map(function(_,i){return i}).sort(function(a,b){var p=P[a],q=P[b];return q.w-p.w||(q.f-q.a)-(p.f-p.a)||q.f-p.f||a-b});
+  var PT=function(p){return p.w*2+p.d},GM=function(p){return p.w+p.l+p.d};
+  var o=nm.map(function(_,i){return i}).sort(function(a,b){var p=P[a],q=P[b];return (GM(q)>0)-(GM(p)>0)||PT(q)-PT(p)||(q.f-q.a)-(p.f-p.a)||a-b});
+  var RK={},pv=null;
+  o.forEach(function(i,k){var p=P[i];if(!GM(p)){RK[i]='-';return}if(pv&&PT(pv.p)===PT(p)&&(pv.p.f-pv.p.a)===(p.f-p.a)){RK[i]=pv.r}else{RK[i]=k+1}pv={p:p,r:RK[i]}});
   txt+=done?'[개인 순위]\n':'[개인 현황]\n';
-  h+='<div class="card ov"><b>개인 현황</b><table><tr><th>순위</th><th>이름</th>'+(ind?'':'<th>조</th>')+'<th>경기</th><th>승</th><th>패</th><th>무</th><th>득실</th></tr>';
+  h+='<div class="card ov"><b>개인 현황</b><table><tr><th>순위</th><th>이름</th>'+(ind?'':'<th>조</th>')+'<th>경기</th><th>승</th><th>패</th><th>무</th><th>승점</th><th>득실</th></tr>';
   o.forEach(function(i,r){
-    var p=P[i],t=i<nA?'A':(i<nA+ST.B.length?'B':'F'),tl=t==='F'?'깍두기':t,d=p.f-p.a;
-    h+='<tr><td>'+(done?r+1:'-')+'</td><td class="n">'+esc(nm[i])+'</td>'+(ind?'':'<td class="t'+t+'">'+tl+'</td>')+'<td>'+(p.w+p.l+p.d)+'/'+p.s+'</td><td>'+p.w+'</td><td>'+p.l+'</td><td>'+p.d+'</td><td>'+(d>0?'+':'')+d+'</td></tr>';
-    txt+=(done?(r+1)+'위 ':'')+nm[i]+(ind?'':'('+tl+')')+' '+(p.w+p.l+p.d)+'/'+p.s+'경기 '+p.w+'승 '+p.l+'패'+(p.d?' '+p.d+'무':'')+' 득실 '+(d>0?'+':'')+d+'\n';
+    var p=P[i],t=i<nA?'A':(i<nA+ST.B.length?'B':'F'),tl=t==='F'?'깍두기':t,d=p.f-p.a,g=p.w+p.l+p.d,rt=p.w*2+p.d;
+    h+='<tr><td>'+RK[i]+'</td><td class="n">'+esc(nm[i])+'</td>'+(ind?'':'<td class="t'+t+'">'+tl+'</td>')+'<td>'+(p.w+p.l+p.d)+'/'+p.s+'</td><td>'+p.w+'</td><td>'+p.l+'</td><td>'+p.d+'</td><td>'+rt+'</td><td>'+(d>0?'+':'')+d+'</td></tr>';
+    txt+=(RK[i]==='-'?'':RK[i]+'위 ')+nm[i]+(ind?'':'('+tl+')')+' '+(p.w+p.l+p.d)+'/'+p.s+'경기 '+p.w+'승 '+p.l+'패'+(p.d?' '+p.d+'무':'')+(g?' 승점 '+rt:'')+' 득실 '+(d>0?'+':'')+d+'\n';
   });
-  h+='</table><div class="rest">경기는 완료/배정 게임 수예요. '+(done?'순위: 승수 → 득실차 → 득점 순':'점수가 입력되면 순위가 표시돼요.')+'</div></div>';
+  h+='</table><div class="rest">경기는 완료/배정 게임 수예요. '+(done?'순위: 승점(승 2점, 무 1점) → 득실차 순, 모두 같으면 공동 순위':'점수가 입력되면 순위가 표시돼요.')+'</div></div>';
   h+='<div class="card"><label>복사용 결과 (단톡방에 붙여넣기)</label><textarea id="cp" readonly style="height:110px"></textarea><button class="s" onclick="cpy()">복사</button></div>';
   el.innerHTML=h;$('cp').value=txt;
 }
