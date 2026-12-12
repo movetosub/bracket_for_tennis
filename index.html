@@ -47,6 +47,7 @@ function draw(MT,ST){
   if(!ST){$('live').textContent='';$('out').innerHTML='<div class="card">아직 대진표가 등록되지 않았어요.</div>';return}
   var nm=(ST.A||[]).concat(ST.B||[]),nA=(ST.A||[]).length,ind=ST.mode==='i',gi=0,total=0,done=0;
   var P=nm.map(function(){return{w:0,l:0,d:0,f:0,a:0,s:0}}),tw=[0,0,0],tp=[0,0];
+  function wAt(i,r){var w=(ST.win&&ST.win[i])||((ST.arr&&ST.arr[i])?[[ST.arr[i],1440]]:[]);return !w.length||w.some(function(x){return r.t>=x[0]&&r.t+ST.mn<=x[1]})}
   function side(ids,tm,v,win){
     return '<div class="side"><span>'+(ind?'':'<b class="t'+tm+'">'+tm+'조</b> ')+ids.map(function(i){return esc(nm[i])}).join(' · ')+'</span><b class="'+(win?'win':'')+'">'+esc(v)+'</b></div>';
   }
@@ -66,7 +67,7 @@ function draw(MT,ST){
       }
       sch+='<div class="g"><div class="ct">코트 '+(ci+1)+'</div>'+side(gm[0],'A',has?sc[0]:'-',has&&x>y)+side(gm[1],'B',has?sc[1]:'-',has&&y>x)+'</div>';
     });
-    var rs=nm.map(function(_,i){return i}).filter(function(i){return !used[i]}).map(function(i){return esc(nm[i])+((ST.arr&&ST.arr[i]>r.t)?'(미도착)':'')});
+    var rs=nm.map(function(_,i){return i}).filter(function(i){return !used[i]}).map(function(i){return esc(nm[i])+(wAt(i,r)?'':'(자리 비움)')});
     if(rs.length)sch+='<div class="rest">휴식: '+rs.join(', ')+'</div>';
   });
   sch+='</div>';

@@ -47,7 +47,7 @@ td.n{text-align:left}
 <div class="card">
 <label>진행 방식</label>
 <select id="md" style="width:100%;padding:8px;border:1px solid var(--ln);border-radius:8px;background:var(--bg);color:var(--tx);font-size:1rem"><option value="t">단체전 (조 편성)</option><option value="i">개인전 (조 편성 안 함)</option></select>
-<div class="rest" style="margin-top:6px">늦게 오는 사람은 이름 뒤에 도착 시간을 적어요. 예: 홍길동 16:30</div>
+<div class="rest" style="margin-top:6px">참가 시간이 다른 사람은 이름 뒤에 적어요. 16:30 = 그 시각부터, ~16:00 = 그 시각까지, 구간은 15:00-16:00 18:00-19:00처럼 여러 개도 가능해요. 예: 홍길동 ~16:00 18:00</div>
 <div class="row">
 <div><label id="la">A조 (한 줄에 한 명)</label><textarea id="ta"></textarea></div>
 <div id="db"><label>B조 (한 줄에 한 명)</label><textarea id="tb"></textarea></div>
@@ -157,7 +157,7 @@ function planR(md,nA,nB,slots,T,arr,strict,av){
   for(i=0;i<nA;i++)idA.push(i);for(i=0;i<nB;i++)idB.push(nA+i);for(i=0;i<n;i++)all.push(i);
   slots.forEach(function(s){
     var used={},gs=[],pl={};
-    for(var q=0;q<n;q++){if(arr[q]>s.t)used[q]=1;if(strict&&st[q]>=2)used[q]=1}
+    for(var q=0;q<n;q++){if(!okAt(arr[q],s))used[q]=1;if(strict&&st[q]>=2)used[q]=1}
     for(var c=0;c<s.c&&left>0;c++){
       var cands=[];
       if(md==='t'){
@@ -192,10 +192,28 @@ function planR(md,nA,nB,slots,T,arr,strict,av){
     for(var q2=0;q2<n;q2++)st[q2]=pl[q2]?st[q2]+1:0;
     out.push(gs);
   });
-  return {games:out,cost:cost,n:T-left,viol:viol,gap:gap};
+  return {games:out,cost:cost,n:T-left,viol:viol,gap:gap,sp:Math.max.apply(null,cnt)-Math.min.apply(null,cnt)};
 }
-function parseP(v){var nm=[],ar=[];lines(v).forEach(function(l){var m=l.match(/^(.+?)(?:\s+|\s*@\s*)(\d{1,2}):(\d{2})$/);if(m){nm.push(m[1].trim());ar.push(+m[2]*60+ +m[3])}else{nm.push(l);ar.push(0)}});return{n:nm,a:ar}}
-function fillT(){var arr=ST.arr||[],nA=ST.A.length;function ln(n,i){return n+(arr[i]?' '+hm(arr[i]):'')}$('ta').value=ST.A.map(function(n,i){return ln(n,i)}).join('\n');$('tb').value=(ST.B||[]).map(function(n,i){return ln(n,nA+i)}).join('\n')}
+function okAt(ws,s){if(!ws||!ws.length)return true;return ws.some(function(w){return s.t>=w[0]&&s.e<=w[1]})}
+function tmin(x){var m=x.match(/(\d{1,2}):(\d{2})/);return +m[1]*60+ +m[2]}
+function parseP(v){
+  var nm=[],wn=[],TK=/^@?(~?\d{1,2}:\d{2}(?:-\d{1,2}:\d{2})?)$/;
+  lines(v).forEach(function(l){
+    var tk=l.replace(/(\d{1,2}:\d{2})\s*[-~]\s*(\d{1,2}:\d{2})/g,'$1-$2').replace(/~\s+/g,'~').split(/[\s,]+/).filter(Boolean),got=[];
+    while(tk.length>1&&TK.test(tk[tk.length-1])){got.unshift(tk.pop().replace(/^@/,''))}
+    if(!got.length){nm.push(l);wn.push([]);return}
+    var ws=got.map(function(g){
+      if(g.indexOf('-')>0){var p=g.split('-');return [tmin(p[0]),tmin(p[1])]}
+      if(g.charAt(0)==='~')return [0,tmin(g)];
+      return [tmin(g),1440];
+    });
+    nm.push(tk.join(' '));wn.push(ws);
+  });
+  return{n:nm,a:wn};
+}
+function wtx(ws){return (ws||[]).map(function(w){return w[0]===0?'~'+hm(w[1]):(w[1]>=1440?hm(w[0]):hm(w[0])+'-'+hm(w[1]))}).join(' ')}
+function wAt(i,r){var w=(ST.win&&ST.win[i])||((ST.arr&&ST.arr[i])?[[ST.arr[i],1440]]:[]);return !w.length||w.some(function(x){return r.t>=x[0]&&r.t+ST.mn<=x[1]})}
+function fillT(){var nA=ST.A.length,W=ST.win||(ST.arr||[]).map(function(x){return x?[[x,1440]]:[]});function ln(n,i){var t=wtx(W[i]);return n+(t?' '+t:'')}$('ta').value=ST.A.map(function(n,i){return ln(n,i)}).join('\n');$('tb').value=(ST.B||[]).map(function(n,i){return ln(n,nA+i)}).join('\n')}
 function hasScores(){return !!(ST&&ST.sc&&Object.keys(ST.sc).some(function(g){return (ST.sc[g]||[]).some(function(v){return v!==''&&v!=null})}))}
 function updGen(){var h=hasScores();$('gb').disabled=h;$('gb').style.opacity=h?.5:1;$('gl').textContent=h?'점수가 입력돼 있어서 새로 만들 수 없어요. 입력한 점수를 모두 지우면 만들 수 있어요.':''}
 function newId(){var d=new Date(),p=function(n){return ('0'+n).slice(-2)};return d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+'-'+p(d.getHours())+p(d.getMinutes())}
@@ -209,19 +227,19 @@ function gen(){
   $('blk').value.split('\n').forEach(function(l){
     var m=l.match(/(\d{1,2}):(\d{2})\s*[-~]\s*(\d{1,2}):(\d{2})\s+(\d+)/);if(!m)return;
     var s=+m[1]*60+ +m[2],e=+m[3]*60+ +m[4],c=Math.min(+m[5],lim);
-    for(var t=s;t+mn<=e;t+=mn)slots.push({t:t,c:c,g:[],u:{}});
+    for(var t=s;t+mn<=e;t+=mn)slots.push({t:t,e:t+mn,c:c,g:[],u:{}});
   });
   var cap=slots.reduce(function(a,s){return a+s.c},0),note='';
   if(Math.floor(G*N/4)>cap){G=Math.floor(cap*4/N);note='코트 시간에 다 들어가지 않아 1인당 '+G+'게임으로 줄였어요.'}
   if(G<1){$('out').innerHTML='<div class="card">코트 시간이 부족해요. 시간대나 게임당 시간을 조정해 주세요.</div>';return}
   if(!confirm('대진표를 새로 만들까요?'+(ST?'\n지금 화면의 대진표는 새 대진표로 바뀌어요. GitHub에 저장하지 않았다면 사라져요.':'')))return;
-  var T=Math.floor(G*N/4),best=null,bc=1e9,bn=-1,bv=1e9,bg=1e9,ok=false;
+  var T=Math.floor(G*N/4),best=null,bc=1e9,bn=-1,bv=1e9,bg=1e9,bs=1e9,ok=false;
   var av=$('s3').checked;
-  for(var at=0;at<200;at++){var pl=planR(md,nA,nB,slots,T,arr,av,av),vv=av?pl.viol:0;if(pl.n>bn||(pl.n===bn&&(pl.gap<bg||(pl.gap===bg&&(vv<bv||(vv===bv&&pl.cost<bc)))))){bn=pl.n;bg=pl.gap;bv=vv;bc=pl.cost;best=pl.games}}
+  for(var at=0;at<200;at++){var pl=planR(md,nA,nB,slots,T,arr,av,av),vv=av?pl.viol:0;if(pl.n>bn||(pl.n===bn&&(pl.gap<bg||(pl.gap===bg&&(vv<bv||(vv===bv&&(pl.sp<bs||(pl.sp===bs&&pl.cost<bc)))))))){bn=pl.n;bg=pl.gap;bv=vv;bs=pl.sp;bc=pl.cost;best=pl.games}}
   var tot=0;slots.forEach(function(s,si){s.g=best[si]||[];tot+=s.g.length});ok=tot===T;
   if(bv>0)note+=' 코트를 빈틈없이 채우는 걸 우선해서, 일부 선수는 3라운드 연속으로 치게 돼요.';
-  if(!ok)note+=' 도착 시간 때문에 '+T+'게임 중 '+tot+'게임만 배정했어요.';
-  ST={mode:md,hf:newId()+'__'+safeN(MT.t)+'.json',A:A,B:B,arr:arr,mn:mn,note:note,R:slots.filter(function(s){return s.g.length}).map(function(s){return{t:s.t,g:s.g}}),sc:{}};
+  if(!ok)note+=' 참가 가능 시간 때문에 '+T+'게임 중 '+tot+'게임만 배정했어요.';
+  ST={mode:md,hf:newId()+'__'+safeN(MT.t)+'.json',A:A,B:B,win:arr,mn:mn,note:note,R:slots.filter(function(s){return s.g.length}).map(function(s){return{t:s.t,g:s.g}}),sc:{}};
   save();render();updGen();
 }
 function side(t,ids,g,s,v){
@@ -241,7 +259,7 @@ function render(){
       h+='<div class="g"><div class="ct">코트 '+(ci+1)+'</div>'+side('A',gm[0],gi,0,sc[0])+side('B',gm[1],gi,1,sc[1])+'</div>';
       gi++;
     });
-    var rs=nm.map(function(_,i){return i}).filter(function(i){return !used[i]}).map(function(i){return esc(nm[i])+((ST.arr&&ST.arr[i]>r.t)?'(미도착)':'')});
+    var rs=nm.map(function(_,i){return i}).filter(function(i){return !used[i]}).map(function(i){return esc(nm[i])+(wAt(i,r)?'':'(자리 비움)')});
     if(rs.length)h+='<div class="rest">휴식: '+rs.join(', ')+'</div>';
   });
   $('out').innerHTML=h+'</div>';stand();updGen();
